@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, sep } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { Unavailable } from '../core/errors.mjs';
@@ -41,6 +41,30 @@ export function missingPackages(siteDir) {
   return Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).filter((name) => !existsSync(join(siteDir, 'node_modules', name, 'package.json')));
 }
 
+// Some Fontsource packages export "./*" as "./*.css" but not "./*.css" itself, so an import of
+// "@fontsource/<face>/latin-400.css" resolves to latin-400.css.css and the build fails (Big Shoulders
+// Display 5.3.0 does; Newsreader 5.3.0 does not). The import without ".css" works for both, so for an
+// installed package without that export the stylesheets' imports drop the extension. Returns the
+// files it changed.
+export function fixFontImports(siteDir) {
+  const styles = join(siteDir, 'src', 'styles');
+  if (!existsSync(styles)) return [];
+  const exportsCss = (pkg) => {
+    const file = join(siteDir, 'node_modules', ...pkg.split('/'), 'package.json');
+    if (!existsSync(file)) return true;
+    const exp = JSON.parse(readFileSync(file, 'utf8')).exports;
+    return !exp || './*.css' in exp || !('./*' in exp);
+  };
+  const changed = [];
+  for (const name of readdirSync(styles).filter((f) => f.endsWith('.css'))) {
+    const file = join(styles, name);
+    const text = readFileSync(file, 'utf8');
+    const fixed = text.replace(/(@import\s+['"])(@fontsource\/[a-z0-9-]+)\/([^'"]+?)\.css(['"])/g, (all, a, pkg, path, z) => (exportsCss(pkg) ? all : `${a}${pkg}/${path}${z}`));
+    if (fixed !== text) writeFileSync(file, fixed), changed.push(name);
+  }
+  return changed;
+}
+
 export function buildSite(siteDir, { install = 'auto', env } = {}) {
   let output = '';
   if (install === 'always' || (install === 'auto' && (!existsSync(join(siteDir, 'node_modules')) || missingPackages(siteDir).length))) {
@@ -48,6 +72,9 @@ export function buildSite(siteDir, { install = 'auto', env } = {}) {
     output += r.output;
     if (r.code !== 0) return { ok: false, code: r.code, output, dist: null };
   }
+  const fonts = fixFontImports(siteDir);
+  if (fonts.length) output += `Font imports written without ".css" for packages that do not export it: ${fonts.join(', ')}
+`;
   const r = run(['run', 'build'], siteDir, env);
   output += r.output;
   return { ok: r.code === 0, code: r.code, output, dist: join(siteDir, 'dist') };
