@@ -28,3 +28,23 @@ test('a fresh retry of a stage the project has not reached yet is queued as a re
   const queued = ledger.read(p.project, p.opts).filter((e) => e.data?.event === 'design_rewrite_queued');
   assert.deepEqual(queued.map((e) => [e.data.stage, e.data.message]), [['design-system', 'New B2 fonts'], ['section-plan', 'Every section needs a visual']]);
 });
+
+test('a B2 that changes the direction marks every plan written for the old one for a rewrite', async () => {
+  const { chooseDirection } = await import('../../src/design/choose.mjs');
+  const { mkdirSync } = await import('node:fs');
+  const p = newProject();
+  const dir = join(p.workspace, p.project);
+  const direction = (id, display, bg) => ({ id, typography: { display: { family: display }, body: { family: 'Lora' } }, colour: { mode: 'light', tokens: { bg, fg: '#111111' } } });
+  mkdirSync(join(dir, 'design'), { recursive: true });
+  writeFileSync(join(dir, 'design', 'directions.json'), JSON.stringify({ status: 'proposed', directions: [direction('dir-a', 'Fraunces', '#ffffff'), direction('dir-b', 'Big Shoulders Display', '#f1ebdf')] }));
+  for (const s of ['design-system', 'section-plan', 'asset-plan']) writeFileSync(join(dir, 'design', `${s}.json`), JSON.stringify({ typography: { display: 'Fraunces (OFL-1.1) set at 700' } }));
+  const stale = () => { try { return JSON.parse(readFileSync(join(dir, 'design', 'reference', 'stale.json'), 'utf8')); } catch { return null; } };
+  chooseDirection(p.project, 'dir-a', p.opts);
+  assert.equal(stale(), null, 'the plans were written for this direction');
+  chooseDirection(p.project, 'dir-b', { ...p.opts, note: 'The operator chose B' });
+  assert.deepEqual(stale(), { direction: { from: 'dir-a', to: 'dir-b' }, stages: ['design-system', 'section-plan', 'asset-plan'] });
+  // Choosing the same direction again changes nothing.
+  writeFileSync(join(dir, 'design', 'reference', 'stale.json'), JSON.stringify({ stages: [] }));
+  chooseDirection(p.project, 'dir-b', p.opts);
+  assert.deepEqual(stale(), { stages: [] });
+});
