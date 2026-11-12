@@ -27,7 +27,7 @@ export function chooseDirection(project, id, { workspace, note } = {}) {
   writeFileSync(file, JSON.stringify({ ...decision, status: 'chosen', chosen: id, approval: { code: 'B2', ledgerSeq: entry.seq } }, null, 2) + '\n');
   const reference = join(dir, 'design', 'reference');
   mkdirSync(reference, { recursive: true });
-  writeFileSync(join(reference, 'b2.json'), `${JSON.stringify({ chosen: id, display: chosen.typography.display.family, body: chosen.typography.body.family, colours: chosen.colour.tokens }, null, 2)}\n`);
+  writeFileSync(join(reference, 'b2.json'), `${JSON.stringify({ chosen: id, display: chosen.typography?.display?.family ?? null, body: chosen.typography?.body?.family ?? null, colours: chosen.colour?.tokens ?? null }, null, 2)}\n`);
   if (changed) {
     const staleFile = join(reference, 'stale.json');
     const stale = existsSync(staleFile) ? JSON.parse(readFileSync(staleFile, 'utf8')) : { stages: [] };
@@ -44,11 +44,12 @@ function directionChanged(dir, chosen) {
   const keep = join(dir, 'design', 'reference', 'b2.json');
   if (existsSync(keep)) {
     const prev = JSON.parse(readFileSync(keep, 'utf8'));
-    const same = prev.chosen === chosen.id && prev.display === chosen.typography.display.family && JSON.stringify(prev.colours) === JSON.stringify(chosen.colour.tokens);
+    const same = prev.chosen === chosen.id && prev.display === (chosen.typography?.display?.family ?? null) && JSON.stringify(prev.colours) === JSON.stringify(chosen.colour?.tokens ?? null);
     return same ? null : prev.chosen;
   }
   const system = join(dir, 'design', 'design-system.json');
   if (!existsSync(system)) return null;
   const display = String(JSON.parse(readFileSync(system, 'utf8')).typography?.display ?? '');
-  return display.toLowerCase().startsWith(chosen.typography.display.family.toLowerCase()) ? null : 'an earlier direction';
+  const family = chosen.typography?.display?.family;
+  return !family || display.toLowerCase().startsWith(family.toLowerCase()) ? null : 'an earlier direction';
 }
