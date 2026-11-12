@@ -27,6 +27,8 @@
       "enum": [
         "project-manager",
         "research-strategy",
+        "moodboard-specialist",
+        "brand-designer",
         "content-ux",
         "creative-director",
         "asset-rights",
