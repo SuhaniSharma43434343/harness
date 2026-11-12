@@ -95,3 +95,15 @@ test('the machine-made defaults are never offered: no generic face, and generic 
     }
   }
 });
+
+test('the operator can pin a catalog palette and font pair for the first direction', async () => {
+  const brief = sample('launch');
+  const record = await proposeDirections(brief, undefined, { prefer: { palette: 'leader-tape', display: 'Big Shoulders Display', body: 'Newsreader' } });
+  const [first, ...rest] = record.directions;
+  assert.equal(first.id, 'dir-leader-tape');
+  assert.deepEqual([first.typography.display.family, first.typography.body.family], ['Big Shoulders Display', 'Newsreader']);
+  assert.match(first.rationale, /^Film leader and freight paperwork/);
+  assert.ok(rest.every((d) => d.id !== 'dir-leader-tape' && d.typography.display.family !== 'Big Shoulders Display'));
+  assert.deepEqual(checkDesignRules(record, brief), []);
+  await assert.rejects(proposeDirections(brief, undefined, { prefer: { palette: 'neon' } }), /No palette "neon"/);
+});

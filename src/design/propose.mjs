@@ -95,7 +95,9 @@ const fontRef = (f) => ({ family: f.family, category: f.category, source: 'fonts
 // directions that never share a palette, a display face or a layout. The client's own colours,
 // when the brief has them, lead the first direction. Everything returned passes the schema and
 // checkDesignRules; the Creative Director can then refine names and wording before B2.
-export async function proposeDirections(brief, decision, { count = 3, catalog = loadDesignCatalog() } = {}) {
+// prefer: { palette, display, body }, the operator's own pick from the catalog (forge directions
+// --palette --display --body). It leads the first direction; the others are ranked as usual.
+export async function proposeDirections(brief, decision, { count = 3, catalog = loadDesignCatalog(), prefer = {} } = {}) {
   const n = Math.min(5, Math.max(3, count));
   const w = wanted(brief);
   const noDark = (brief.brand.avoid ?? []).some((a) => /dark/i.test(a));
@@ -106,10 +108,23 @@ export async function proposeDirections(brief, decision, { count = 3, catalog = 
   // The machine-made default palettes (cool grey with one orange, navy with bright blue, violet) come
   // last, offered only when nothing else is left.
   palettes = [...palettes.filter((p) => !p.generic), ...palettes.filter((p) => p.generic)];
+  if (prefer.palette) {
+    const pick = catalog.palettes.find((p) => p.id === prefer.palette);
+    if (!pick) throw new SchemaInvalid(`No palette "${prefer.palette}" in the catalog`, { hint: `Palettes: ${catalog.palettes.map((p) => p.id).join(', ')}` });
+    palettes = [{ ...pick, key: pick.id, score: 99 }, ...palettes.filter((p) => p.id !== pick.id)];
+  }
   const colours = brief.brand.existingAssets?.colours ?? [];
   if (colours.length) palettes = [{ ...clientPalette(colours, palettes.find((p) => p.mode === 'light') ?? palettes[0]), key: 'client', score: 99 }, ...palettes];
 
-  const pairs = rankPairs(catalog.fonts, w, brief);
+  let pairs = rankPairs(catalog.fonts, w, brief);
+  if (prefer.display || prefer.body) {
+    const font = (family) => catalog.fonts.find((f) => f.family.toLowerCase() === String(family).toLowerCase());
+    for (const f of [prefer.display, prefer.body].filter(Boolean)) if (!font(f)) throw new SchemaInvalid(`No font "${f}" in the catalog`);
+    const display = prefer.display ? font(prefer.display) : pairs[0].display;
+    const body = prefer.body ? font(prefer.body) : pairs.find((p) => p.display.family === display.family)?.body ?? pairs[0].body;
+    const key = `${display.family}/${body.family}`;
+    pairs = [{ display, body, key, score: 99 }, ...pairs.filter((p) => p.key !== key)];
+  }
   const layouts = Object.entries(LAYOUTS)
     .map(([layout, tags]) => ({ layout, key: layout, score: score(tags, w) }))
     .sort(byScore)

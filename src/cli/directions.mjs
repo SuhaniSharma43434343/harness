@@ -16,7 +16,7 @@ function workspaceFor(root) {
 }
 
 const flag = (args, name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const USAGE = 'Usage: forge directions <project> [--count <3-5>] [--no-render] | forge directions <project> --check';
+const USAGE = 'Usage: forge directions <project> [--count <3-5>] [--no-render] [--palette <catalog id>] [--display <font>] [--body <font>] | forge directions <project> --check';
 
 // forge directions: P3 and P4 for a project. Writes design/approach-decision.json (if missing),
 // design/directions.json and the renders. --check runs the design rules on what is there.
@@ -48,7 +48,9 @@ export async function cmdDirections(root, args) {
     decision = selectApproaches(brief, approaches, matrix);
     writeJsonAtomic(decisionFile, decision);
   }
-  const record = await proposeDirections(brief, decision, { count: Number(flag(args, '--count') ?? 3) });
+  // The operator may pin a catalog palette and font pair for the first direction.
+  const prefer = { palette: flag(args, '--palette'), display: flag(args, '--display'), body: flag(args, '--body') };
+  const record = await proposeDirections(brief, decision, { count: Number(flag(args, '--count') ?? 3), prefer });
   writeJsonAtomic(directionsFile, record);
   const r = await renderDirections(record, brief, dir, { screenshots: !args.includes('--no-render') });
   ledger.append(project, { actor: 'creative-director', type: 'note', data: { event: 'directions_proposed', directions: record.directions.map((d) => d.id), screenshots: r.screenshots } }, { workspace });
