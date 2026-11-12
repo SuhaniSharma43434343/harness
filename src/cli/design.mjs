@@ -2,7 +2,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import { loadConfig } from '../core/config.mjs';
 import * as ledger from '../core/ledger.mjs';
-import { approve, loadProject } from '../core/project.mjs';
+import { approve, loadProject, PHASES } from '../core/project.mjs';
+import { stageById } from '../design/spec.mjs';
 import { chooseDirection } from '../design/choose.mjs';
 import { approachOptions, chooseApproach, describeOptions } from '../design/approach-guide.mjs';
 import { releaseChecks } from '../design/release.mjs';
@@ -113,6 +114,25 @@ export async function cmdDesign(root, args) {
     if (stage.startsWith('build-')) {
       const out = retryBuildTask(project, stage, { note, workspace });
       console.log(`Recorded the retry of ${stage} for ${project}: ${out.task}. Run the workflow again to do the work.`);
+      return 0;
+    }
+    // A stage the project has not reached yet cannot be sent back to. With --fresh its rewrite is
+    // queued: it is marked stale, so when the workflow reaches it and its check fails, the fix
+    // rewrites it from scratch instead of patching it.
+    const def = stageById(stage);
+    const { phase } = loadProject(project, { workspace });
+    const at = (name) => PHASES.findIndex((p) => p.name === name);
+    if (def?.task && at(def.phase) > at(phase)) {
+      if (!args.includes('--fresh')) {
+        console.error(`${stage} is ahead of the project (${phase}): it cannot be sent back yet. Use --fresh to queue a rewrite for when the workflow reaches it.`);
+        return 2;
+      }
+      const file = join(workspace, project, 'design', 'reference', 'stale.json');
+      const stale = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { stages: [] };
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, `${JSON.stringify({ ...stale, stages: [...new Set([...stale.stages, stage])] }, null, 2)}\n`);
+      ledger.append(project, { actor: 'operator', type: 'note', data: { event: 'design_rewrite_queued', stage, message: note } }, { workspace });
+      console.log(`Queued a rewrite of ${stage} for ${project}: when the workflow reaches ${def.phase} and the stage needs a fix, it is rewritten from scratch.`);
       return 0;
     }
     const out = retryStage(project, stage, { note, fresh: args.includes('--fresh'), workspace });
