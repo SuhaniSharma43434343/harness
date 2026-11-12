@@ -1,0 +1,55 @@
+---
+// The page's shared micro-interactions, wired from attributes. Include it once in the layout.
+//   data-reveal        fades and lifts the element in when it scrolls into view (data-reveal-delay="120"
+//                      in ms, or style="--i:2" for a stagger). Content is never hidden without JavaScript,
+//                      and an element already on screen at load is shown at once.
+//   data-magnetic      the element leans a few pixels towards the pointer (buttons and links).
+//   class="btn-glow"   a button with a light that follows the pointer along its edge (global.css).
+// Reduced motion turns every one of these off.
+---
+<style is:global>
+  html.js-reveal [data-reveal]:not(.is-revealed) { opacity: 0; transform: translate3d(0, 24px, 0); }
+  html.js-reveal [data-reveal] { transition: opacity var(--dur-slow, 600ms) var(--ease-out, ease-out), transform var(--dur-slow, 600ms) var(--ease-out, ease-out); transition-delay: calc(var(--i, 0) * 80ms); }
+  [data-magnetic] { transition: transform var(--dur-base, 300ms) var(--ease-out, ease-out); }
+</style>
+
+<script>
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!reduce) {
+    const items = [...document.querySelectorAll<HTMLElement>('[data-reveal]')];
+    // Anything already in the first screen shows at once; only what is below it waits to be scrolled to.
+    const below = items.filter((el) => el.getBoundingClientRect().top > innerHeight * 0.92);
+    if (below.length) {
+      document.documentElement.classList.add('js-reveal');
+      for (const el of items) if (!below.includes(el)) el.classList.add('is-revealed');
+      const io = new IntersectionObserver((entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          const el = e.target as HTMLElement;
+          if (el.dataset.revealDelay) el.style.transitionDelay = `${el.dataset.revealDelay}ms`;
+          el.classList.add('is-revealed');
+          io.unobserve(el);
+        }
+      }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+      for (const el of below) io.observe(el);
+      // Printing or saving the page shows everything.
+      addEventListener('beforeprint', () => items.forEach((el) => el.classList.add('is-revealed')));
+    }
+    if (matchMedia('(pointer: fine)').matches) {
+      for (const el of document.querySelectorAll<HTMLElement>('[data-magnetic]')) {
+        el.addEventListener('pointermove', (e) => {
+          const r = el.getBoundingClientRect();
+          el.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * 0.18}px, ${(e.clientY - r.top - r.height / 2) * 0.3}px)`;
+        });
+        el.addEventListener('pointerleave', () => (el.style.transform = ''));
+      }
+      for (const el of document.querySelectorAll<HTMLElement>('.btn-glow')) {
+        el.addEventListener('pointermove', (e) => {
+          const r = el.getBoundingClientRect();
+          el.style.setProperty('--gx', `${e.clientX - r.left}px`);
+          el.style.setProperty('--gy', `${e.clientY - r.top}px`);
+        });
+      }
+    }
+  }
+</script>

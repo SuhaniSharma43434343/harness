@@ -1,0 +1,77 @@
+---
+// A live check board: every check is a chip that a scanning light runs over when the board scrolls into
+// view, turning each from "waiting" to its result, with a running tally. The final state is in the HTML
+// (and is what reduced motion and no-JavaScript visitors see); the script only replays reaching it.
+// Props: checks: [{ id, label, status: "pass" | "fail" | "warn" | "skip", detail? }], title, label.
+const { checks = [], title, label = 'Checks' } = Astro.props;
+const passed = checks.filter((c) => c.status === 'pass').length;
+const word = { pass: 'passed', fail: 'failed', warn: 'warning', skip: 'not run' };
+---
+<div class="gates" data-gate-matrix data-visual="gate-matrix" role="group" aria-label={label}>
+  <div class="gates__head">
+    {title && <p class="gates__title">{title}</p>}
+    <p class="gates__tally"><span data-tally>{passed}</span> of {checks.length} passed</p>
+  </div>
+  <ul class="gates__grid">
+    {checks.map((c) => (
+      <li class={`gate gate--${c.status}`} data-status={c.status}>
+        <span class="gate__light" aria-hidden="true"></span>
+        <span class="gate__label">{c.label}</span>
+        <span class="gate__state">{word[c.status] ?? c.status}</span>
+        {c.detail && <span class="gate__detail">{c.detail}</span>}
+      </li>
+    ))}
+  </ul>
+  <span class="gates__scan" aria-hidden="true"></span>
+</div>
+
+<style>
+  .gates { --ok: var(--color-accent); --bad: #ff6b5e; --warn: #e8b24a; position: relative; padding: 1.25rem; border-radius: var(--radius-lg, 14px); background: color-mix(in oklab, var(--surface-1, var(--color-surface)) 88%, transparent); border: 1px solid color-mix(in oklab, var(--color-fg) 10%, transparent); box-shadow: var(--elevation-2, 0 10px 30px rgba(0,0,0,.2)); overflow: hidden; }
+  .gates__head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 1rem; }
+  .gates__title { margin: 0; font-family: var(--font-mono, ui-monospace, Menlo, Consolas, monospace); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: color-mix(in oklab, var(--color-fg) 60%, transparent); }
+  .gates__tally { margin: 0 0 0 auto; font-family: var(--font-mono, ui-monospace, Menlo, Consolas, monospace); font-size: 0.85rem; color: var(--ok); }
+  .gates__grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: 0.6rem; }
+  .gate { position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-areas: 'light label' 'light state' 'detail detail'; column-gap: 0.65rem; align-items: center; padding: 0.7rem 0.8rem; border-radius: var(--radius-md, 10px); background: color-mix(in oklab, var(--color-bg) 70%, transparent); border: 1px solid color-mix(in oklab, var(--color-fg) 9%, transparent); transition: border-color var(--dur-base, 300ms), box-shadow var(--dur-base, 300ms), background var(--dur-base, 300ms); }
+  .gate__light { grid-area: light; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--c, var(--ok)); box-shadow: 0 0 10px var(--c, var(--ok)); }
+  .gate--pass { --c: var(--ok); }
+  .gate--fail { --c: var(--bad); }
+  .gate--warn { --c: var(--warn); }
+  .gate--skip { --c: color-mix(in oklab, var(--color-fg) 35%, transparent); }
+  .gate:hover { border-color: color-mix(in oklab, var(--c) 55%, transparent); box-shadow: 0 0 0 1px color-mix(in oklab, var(--c) 25%, transparent), 0 8px 26px -12px var(--c); }
+  .gate__label { grid-area: label; font-size: 0.9rem; font-weight: 600; color: var(--color-fg); line-height: 1.25; }
+  .gate__state { grid-area: state; font-family: var(--font-mono, ui-monospace, Menlo, Consolas, monospace); font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; color: color-mix(in oklab, var(--c) 85%, var(--color-fg)); }
+  .gate__detail { grid-area: detail; margin-top: 0.45rem; font-size: 0.78rem; line-height: 1.4; color: color-mix(in oklab, var(--color-fg) 62%, transparent); }
+  /* The replay: chips wait, then the scan reaches them. Only applied while the script runs. */
+  .gates.is-waiting .gate:not(.is-reached) { --c: color-mix(in oklab, var(--color-fg) 25%, transparent); }
+  .gates.is-waiting .gate:not(.is-reached) .gate__state { color: transparent; }
+  .gates.is-waiting .gate:not(.is-reached) .gate__state::after { content: 'waiting'; color: color-mix(in oklab, var(--color-fg) 40%, transparent); position: absolute; left: calc(0.8rem + 0.7rem + 0.65rem); }
+  .gate.is-reached { animation: gate-hit 520ms var(--ease-out, ease-out); }
+  .gates__scan { position: absolute; left: 0; right: 0; top: 0; height: 30%; pointer-events: none; opacity: 0; background: linear-gradient(180deg, transparent, color-mix(in oklab, var(--ok) 16%, transparent), transparent); }
+  .gates.is-scanning .gates__scan { animation: gate-scan var(--scan, 2.4s) linear forwards; }
+  @keyframes gate-hit { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--c) 60%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+  @keyframes gate-scan { 0% { opacity: 1; transform: translateY(-100%); } 90% { opacity: 1; } 100% { opacity: 0; transform: translateY(340%); } }
+</style>
+
+<script>
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const root of document.querySelectorAll<HTMLElement>('[data-gate-matrix]')) {
+    if (reduce) continue;
+    const chips = [...root.querySelectorAll<HTMLElement>('.gate')];
+    const tally = root.querySelector<HTMLElement>('[data-tally]')!;
+    const final = tally.textContent;
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      root.classList.add('is-waiting', 'is-scanning');
+      root.style.setProperty('--scan', `${Math.max(1.2, chips.length * 0.16)}s`);
+      let n = 0;
+      tally.textContent = '0';
+      chips.forEach((chip, i) => setTimeout(() => {
+        chip.classList.add('is-reached');
+        if (chip.dataset.status === 'pass') tally.textContent = String(++n);
+        if (i === chips.length - 1) { root.classList.remove('is-waiting'); tally.textContent = final; }
+      }, 220 + i * 150));
+    }, { threshold: 0.35 });
+    io.observe(root);
+  }
+</script>

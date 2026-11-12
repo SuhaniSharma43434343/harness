@@ -1081,10 +1081,10 @@ function v2Spec() {
   const s = spec();
   const home = s['design/section-plan.json'].pages[0];
   const steps = [
-    ['promise', 1, 'about', 'custom-authored'], ['quote-rule', 2, 'whatWeDo', 'custom-authored'], ['old-houses', 3, 'whatWeDo', 'none'],
-    ['process', 4, 'whatWeDo', 'none'], ['proof', 5, 'reachUs', 'none'],
+    ['promise', 1, 'about', 'custom-authored'], ['quote-rule', 2, 'whatWeDo', 'custom-authored'], ['old-houses', 3, 'whatWeDo', 'custom-authored', ['kitchen']],
+    ['process', 4, 'whatWeDo', 'x-factor-tool'], ['proof', 5, 'reachUs', 'custom-authored', ['kitchen']],
   ];
-  for (const [id, step, bucket, media] of steps) Object.assign(home.sections.find((x) => x.id === id), { hierarchyStep: step, contentBucket: bucket, media });
+  for (const [id, step, bucket, media, assets] of steps) Object.assign(home.sections.find((x) => x.id === id), { hierarchyStep: step, contentBucket: bucket, media }, assets ? { assets } : {});
   home.sections.push({ ...structuredClone(home.sections[4]), id: 'decide', pattern: 'list-editorial', assets: [], funnel: 'action', hierarchyStep: 6, contentBucket: 'reachUs', media: 'x-factor-tool' });
   home.flow = 'primary';
   for (const sec of home.sections) sec.visual = visual(VISUALS[sec.id]);
@@ -1635,4 +1635,62 @@ test('a rebuild takes the next free fix id and supersedes the blocked attempts i
   const again = planPhase(project, opts).map((t) => t.id);
   assert.ok(again.includes('build-page-home-fix-3'), JSON.stringify(again));
   assert.match(listTasks(project, opts).find((t) => t.id === 'build-page-home-fix-1').blocked_reason, /^Superseded: rebuilt as build-page-home-fix-3/);
+});
+
+test('show, do not tell: every core section has a visual anchor, the FAQ may be text, and the hero never sits on a flat void', () => {
+  const plan = (change) => v2Project((s) => { change(s['design/section-plan.json']); return s; }).dir;
+  const home = (x) => x.pages[0];
+  assert.match(CHECKS['section-plan'](plan((x) => { Object.assign(home(x).sections[2], { media: 'none', assets: [] }); })).join('\n'), /old-houses: a core section with media "none" is a wireframe/);
+  assert.deepEqual(CHECKS['section-plan'](plan((x) => { home(x).sections[5].media = 'none'; })), [], 'the step 6 decision FAQ may be text');
+  assert.match(CHECKS['section-plan'](plan((x) => { home(x).sections[0].visual.layers.back = 'None, the plain page'; })).join('\n'), /promise: the hero's back layer is "None, the plain page"; a first screen never sits on a flat void/);
+  assert.deepEqual(CHECKS['section-plan'](plan((x) => { home(x).flow = 'utility'; for (const s of home(x).sections) s.hierarchyStep = 'none'; Object.assign(home(x).sections[2], { media: 'none', assets: [] }); })).filter((p) => /wireframe/.test(p)), [], 'a utility page may be text');
+});
+
+test('the atmosphere has ambient light: a page with no light is a flat void', async () => {
+  const { atmosphereProblems } = await import('../../src/site/atmosphere.mjs');
+  const palette = Object.values(COLOURS);
+  for (const lighting of ['None', 'flat', 'Soft']) assert.match(atmosphereProblems({ ...ATMOSPHERE, lighting }, palette).join('\n'), /lighting must say where light falls/, lighting);
+  assert.deepEqual(atmosphereProblems(ATMOSPHERE, palette), []);
+});
+
+test('the showcase components are patterns the plan can choose, and the build gets them', async () => {
+  const lib = JSON.parse(readFileSync(new URL('../../registry/craft/patterns.json', import.meta.url), 'utf8'));
+  const showcase = lib.patterns.filter((p) => /components\/showcase\//.test(p.build));
+  assert.deepEqual(showcase.map((p) => p.id).sort(), ['ambient-light-field', 'before-after-slider', 'browser-frame-showcase', 'counter-band', 'magnetic-glow-button', 'pipeline-stepper', 'scroll-reveal', 'spotlight-bento', 'status-matrix', 'tabbed-demo', 'terminal-hero']);
+  for (const p of showcase) {
+    const file = /components\/showcase\/(\w+\.astro)/.exec(p.build)[1];
+    assert.ok(existsSync(new URL(`../../starters/astro-base/src/components/showcase/${file}`, import.meta.url)), `${p.id} names ${file}, which the starter has`);
+  }
+  const lines = (stage) => specTask('demo', stage, BRIEF).acceptance.join('\n');
+  assert.match(lines('section-plan'), /Show, do not tell: every core section of a primary or supporting page has a visual anchor[\s\S]*terminal-hero[\s\S]*pipeline-stepper/);
+  assert.match(lines('asset-plan'), /Imagery, in this order[\s\S]*Unsplash, Pexels or CC0[\s\S]*image generator/);
+  assert.match(lines('design-system'), /Ambient depth, not flat voids/);
+  // Planning the build copies the components into a site made before they existed, keeping a restyled one.
+  const { project, opts, dir } = mediaProject((s) => {
+    const p = s['research/positioning.json'];
+    s['research/positioning.json'] = { ...p, ...TRUTH, competitors: p.competitors.map((c) => ({ ...c, learn: 'How it shows prices', avoid: 'Stock dream-home photos' })) };
+    s['research/crux.json'] = { ...s['research/crux.json'], buyerQuestions: BUYER_QUESTIONS };
+    s['design/review.json'] = { ...s['design/review.json'], litmus: { ...LITMUS } };
+    return s;
+  });
+  write(dir, 'site/package.json', { name: 'site' });
+  mkdirSync(join(dir, 'site/src/components/showcase'), { recursive: true });
+  writeFileSync(join(dir, 'site/src/components/showcase/Terminal.astro'), '<div>restyled</div>');
+  setPhase(dir, 'BUILD');
+  planPhase(project, opts);
+  for (const name of ['Ambient.astro', 'BrowserFrame.astro', 'CompareSlider.astro', 'GateMatrix.astro', 'Interactions.astro', 'PipelineStepper.astro', 'SpotlightGrid.astro', 'StatCounter.astro', 'Tabs.astro']) assert.ok(existsSync(join(dir, 'site/src/components/showcase', name)), name);
+  assert.equal(readFileSync(join(dir, 'site/src/components/showcase/Terminal.astro'), 'utf8'), '<div>restyled</div>', 'a component the site already has is kept');
+  const tasks = listTasks(project, opts);
+  assert.match(tasks.find((t) => t.id === 'build-foundation').acceptance.join('\n'), /Interactions.astro once in the layout/);
+  assert.match(tasks.find((t) => t.id === 'build-page-home').acceptance.join('\n'), /uses its component from site\/src\/components\/showcase\//);
+});
+
+test('the atmosphere refuses the stock AI-product look: a navy-black ground lit with neon blue, cyan or violet', async () => {
+  const { atmosphereProblems } = await import('../../src/site/atmosphere.mjs');
+  const palette = ['#0b0d12', '#3a6df0', '#5ce1c6', '#eef1f6'];
+  const neon = { ...ATMOSPHERE, surfaces: { ...ATMOSPHERE.surfaces, base: '#0b0d12' }, borders: { ...ATMOSPHERE.borders, glow: 'rgba(92, 225, 198, 0.5)' }, gradients: [{ name: 'hero', kind: 'radial', stops: ['#3a6df0', '#0b0d12'], use: 'Hero' }] };
+  assert.match(atmosphereProblems(neon, palette).join('\n'), /stock AI-product look/);
+  // A warm dark ground with its own light is not that look.
+  const darkroom = { ...neon, surfaces: { ...neon.surfaces, base: '#160f0d' }, borders: { ...neon.borders, glow: 'rgba(236, 106, 79, 0.45)' }, gradients: [{ name: 'safelight', kind: 'radial', stops: ['#ec6a4f', '#160f0d'], use: 'Hero' }] };
+  assert.doesNotMatch(atmosphereProblems(darkroom, ['#160f0d', '#ec6a4f', '#d9a441', '#f2e6da']).join('\n'), /stock AI-product look/);
 });

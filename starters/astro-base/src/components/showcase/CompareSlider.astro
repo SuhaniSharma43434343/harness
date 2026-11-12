@@ -1,0 +1,62 @@
+---
+// Before and after, one over the other, split by a handle the visitor drags (or moves with the arrow
+// keys: it is a real range input). Put the two images or mockups in the "before" and "after" slots;
+// both should have the same size. The split starts at `start` percent and nudges once on entry to show
+// that it moves.
+// Props: beforeLabel, afterLabel, start (0-100, default 50), ratio (e.g. "16/10"), label.
+const { beforeLabel = 'Before', afterLabel = 'After', start = 50, ratio = '16/10', label = 'Compare before and after' } = Astro.props;
+---
+<div class="compare" data-compare data-visual="compare-slider" style={`--split:${start}%;aspect-ratio:${ratio}`}>
+  <div class="compare__layer compare__layer--after"><slot name="after" /></div>
+  <div class="compare__layer compare__layer--before"><slot name="before" /></div>
+  <span class="compare__tag compare__tag--before">{beforeLabel}</span>
+  <span class="compare__tag compare__tag--after">{afterLabel}</span>
+  <span class="compare__handle" aria-hidden="true"><span class="compare__knob"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M9 6l-5 6 5 6M15 6l5 6-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></span></span>
+  <input class="compare__range" type="range" min="0" max="100" value={start} aria-label={label} aria-valuetext={`${start}% ${beforeLabel.toLowerCase()}`} />
+</div>
+
+<style>
+  .compare { position: relative; overflow: hidden; border-radius: var(--radius-lg, 14px); border: 1px solid color-mix(in oklab, var(--color-fg) 12%, transparent); box-shadow: 0 30px 80px -40px color-mix(in oklab, var(--color-primary) 50%, transparent), var(--elevation-2, 0 10px 30px rgba(0,0,0,.25)); background: var(--color-bg); user-select: none; touch-action: pan-y; }
+  .compare__layer { position: absolute; inset: 0; }
+  .compare__layer > :global(*) { width: 100%; height: 100%; }
+  .compare__layer :global(img) { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  .compare__layer--before { clip-path: inset(0 calc(100% - var(--split)) 0 0); }
+  .compare__handle { position: absolute; top: 0; bottom: 0; left: var(--split); width: 2px; translate: -1px 0; background: var(--color-accent); box-shadow: 0 0 16px var(--color-accent), 0 0 2px var(--color-accent); pointer-events: none; }
+  .compare__knob { position: absolute; top: 50%; left: 50%; translate: -50% -50%; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; color: var(--color-bg); background: var(--color-accent); box-shadow: 0 0 0 6px color-mix(in oklab, var(--color-accent) 25%, transparent), 0 8px 24px rgba(0,0,0,.35); transition: transform var(--dur-fast, 150ms) var(--ease-out, ease-out); }
+  .compare:hover .compare__knob { transform: scale(1.08); }
+  .compare__tag { position: absolute; top: 0.9rem; padding: 0.3rem 0.65rem; border-radius: 999px; font: 600 0.72rem/1 var(--font-mono, ui-monospace, Menlo, Consolas, monospace); letter-spacing: 0.06em; text-transform: uppercase; background: color-mix(in oklab, var(--color-bg) 70%, transparent); color: var(--color-fg); border: 1px solid color-mix(in oklab, var(--color-fg) 16%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); pointer-events: none; }
+  .compare__tag--before { left: 0.9rem; }
+  .compare__tag--after { right: 0.9rem; color: var(--color-accent); border-color: color-mix(in oklab, var(--color-accent) 45%, transparent); }
+  .compare__range { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+  .compare:has(.compare__range:focus-visible) { outline: 3px solid var(--color-accent); outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) { .compare__knob { transition: none; } }
+</style>
+
+<script>
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const root of document.querySelectorAll<HTMLElement>('[data-compare]')) {
+    const range = root.querySelector<HTMLInputElement>('.compare__range')!;
+    const before = root.querySelector('.compare__tag--before')?.textContent?.toLowerCase() ?? 'before';
+    const set = (v: number) => {
+      root.style.setProperty('--split', `${v}%`);
+      range.setAttribute('aria-valuetext', `${Math.round(v)}% ${before}`);
+    };
+    range.addEventListener('input', () => set(Number(range.value)));
+    if (reduce) continue;
+    // One nudge on entry, so the visitor sees the split moves.
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      const from = Number(range.value);
+      const t0 = performance.now();
+      const step = (t: number) => {
+        const p = Math.min(1, (t - t0) / 1400);
+        const v = from + Math.sin(p * Math.PI * 2) * 14 * (1 - p);
+        set(v);
+        if (p < 1) requestAnimationFrame(step); else set(from);
+      };
+      requestAnimationFrame(step);
+    }, { threshold: 0.5 });
+    io.observe(root);
+  }
+</script>

@@ -1,0 +1,85 @@
+---
+// An ambient backdrop for a section: light washes in the brand colours that drift slowly, a glow that
+// follows the pointer, optional sparse particles on a canvas, and grain. It never floats random shapes:
+// the light comes from the palette and sits behind the content. Put it first inside a section whose
+// position is relative; the content after it needs position: relative (z-index above 0).
+// Props: particles (boolean), follow (pointer glow, default true), strength ("soft" | "strong"),
+// tone ("primary" | "accent" | "both"), grain (boolean, default true).
+const { particles = false, follow = true, strength = 'soft', tone = 'both', grain = true } = Astro.props;
+---
+<div class={`ambient ambient--${strength} ambient--${tone}`} aria-hidden="true" data-ambient data-follow={follow ? '' : undefined}>
+  <span class="ambient__wash ambient__wash--a"></span>
+  <span class="ambient__wash ambient__wash--b"></span>
+  <span class="ambient__glow"></span>
+  {particles && <canvas class="ambient__particles" data-particles></canvas>}
+  {grain && <span class="ambient__grain"></span>}
+</div>
+
+<style>
+  .ambient { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; --mx: 50%; --my: 30%; --a: var(--color-primary); --b: var(--color-accent); }
+  .ambient--primary { --b: var(--color-primary); }
+  .ambient--accent { --a: var(--color-accent); }
+  .ambient__wash { position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; opacity: 0.22; will-change: transform; }
+  .ambient--strong .ambient__wash { opacity: 0.34; }
+  .ambient__wash--a { left: -20vmax; top: -30vmax; background: radial-gradient(closest-side, color-mix(in oklab, var(--a) 80%, transparent), transparent); animation: ambient-drift-a 26s ease-in-out infinite alternate; }
+  .ambient__wash--b { right: -25vmax; bottom: -35vmax; background: radial-gradient(closest-side, color-mix(in oklab, var(--b) 70%, transparent), transparent); animation: ambient-drift-b 32s ease-in-out infinite alternate; }
+  .ambient__glow { position: absolute; inset: 0; background: radial-gradient(600px circle at var(--mx) var(--my), color-mix(in oklab, var(--a) 18%, transparent), transparent 60%); transition: background-position var(--dur-slow, 600ms) var(--ease-out, ease-out); }
+  .ambient--strong .ambient__glow { background: radial-gradient(700px circle at var(--mx) var(--my), color-mix(in oklab, var(--a) 28%, transparent), transparent 60%); }
+  .ambient__particles { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.7; }
+  .ambient__grain { position: absolute; inset: -50%; opacity: max(var(--grain-opacity, 0.06), 0.05); mix-blend-mode: overlay; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  @keyframes ambient-drift-a { to { transform: translate3d(12vmax, 8vmax, 0) scale(1.1); } }
+  @keyframes ambient-drift-b { to { transform: translate3d(-10vmax, -6vmax, 0) scale(0.92); } }
+  @media (prefers-reduced-motion: reduce) {
+    .ambient__wash { animation: none; }
+    .ambient__glow { transition: none; }
+  }
+</style>
+
+<script>
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fine = matchMedia('(pointer: fine)').matches;
+  for (const el of document.querySelectorAll<HTMLElement>('[data-ambient]')) {
+    const host = el.parentElement;
+    if (host && el.hasAttribute('data-follow') && fine && !reduce) {
+      let frame = 0;
+      host.addEventListener('pointermove', (e) => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => {
+          const r = host.getBoundingClientRect();
+          el.style.setProperty('--mx', `${((e.clientX - r.left) / r.width) * 100}%`);
+          el.style.setProperty('--my', `${((e.clientY - r.top) / r.height) * 100}%`);
+        });
+      });
+    }
+    const canvas = el.querySelector<HTMLCanvasElement>('[data-particles]');
+    if (!canvas || reduce) continue;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) continue;
+    const colour = getComputedStyle(document.documentElement).getPropertyValue('--color-accent').trim() || '#fff';
+    let w = 0, h = 0, running = false, raf = 0;
+    const dots = Array.from({ length: 56 }, () => ({ x: Math.random(), y: Math.random(), r: 0.6 + Math.random() * 1.4, vx: (Math.random() - 0.5) * 0.00012, vy: -0.00008 - Math.random() * 0.00016, a: 0.2 + Math.random() * 0.6 }));
+    const size = () => {
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      w = canvas.clientWidth; h = canvas.clientHeight;
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    const tick = () => {
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = colour;
+      for (const d of dots) {
+        d.x = (d.x + d.vx + 1) % 1; d.y = (d.y + d.vy + 1) % 1;
+        ctx.globalAlpha = d.a;
+        ctx.beginPath(); ctx.arc(d.x * w, d.y * h, d.r, 0, Math.PI * 2); ctx.fill();
+      }
+      if (running) raf = requestAnimationFrame(tick);
+    };
+    size();
+    addEventListener('resize', size, { passive: true });
+    new IntersectionObserver(([entry]) => {
+      running = entry.isIntersecting;
+      cancelAnimationFrame(raf);
+      if (running) raf = requestAnimationFrame(tick);
+    }).observe(canvas);
+  }
+</script>

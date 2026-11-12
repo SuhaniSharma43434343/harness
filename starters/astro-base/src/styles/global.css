@@ -91,3 +91,11 @@ h1 { letter-spacing: -0.02em; }
 .lift { transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
 .lift:hover { transform: translateY(-2px); box-shadow: var(--elevation-2); }
 @media (prefers-reduced-motion: reduce) { .lift, .lift:hover { transition: none; transform: none; } }
+
+/* A button whose edge catches a light that follows the pointer (wired by components/showcase/Interactions.astro),
+   with a soft glow in the brand colours. Pair with .button. */
+.btn-glow { position: relative; isolation: isolate; box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-accent) 35%, transparent), 0 10px 30px -10px color-mix(in oklab, var(--color-primary) 70%, transparent); transition: box-shadow var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out); }
+.btn-glow::before { content: ""; position: absolute; inset: -1px; z-index: -1; border-radius: inherit; padding: 1px; background: radial-gradient(80px circle at var(--gx, 50%) var(--gy, 0%), var(--color-accent), transparent 70%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); opacity: 0; transition: opacity var(--dur-base) var(--ease-out); }
+.btn-glow:hover { box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-accent) 60%, transparent), 0 14px 40px -10px color-mix(in oklab, var(--color-accent) 70%, transparent); }
+.btn-glow:hover::before { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .btn-glow, .btn-glow::before { transition: none; } }

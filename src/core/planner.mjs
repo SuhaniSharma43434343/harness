@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { addTask, listTasks, saveTask } from './board.mjs';
 import { withErrorRules } from './error-memory.mjs';
@@ -146,6 +146,7 @@ const VISUAL_FIRST = {
   'design-system': [
     'Build the identity as components in "components": "navigation" (style, desktop, mobile, scroll) and "buttons" (shape, primary, secondary, and states: hover, active, focus, and disabled if used). They follow design/direction.json identity; the shape says what makes these buttons this brand\'s',
     'Define the "atmosphere", all from the B2 colours and their tints: "surfaces" (base, raised, sunken, and "glass" with its fill, blur, border and its one "use"), "borders" (subtle, strong, glow), "radius" (sm, md, lg: a scale, not one value), "elevation" (low, mid, high CSS shadows, tinted with the palette, never pure black), "gradients" (up to three, each a mesh, radial, linear or conic gradient whose stops are B2 colours or mixes of them, with its use), "lighting" (where light falls: a radial glow behind the hero, a rim light on cards), "texture" (grain, noise, paper or none, with an opacity up to 0.2) and "motion" (easeOut, easeSpring, and fast, base and slow durations). Depth comes from at least two of elevation, light, layered surfaces and texture',
+    'Ambient depth, not flat voids: "lighting" says where light lives on the page (a glow behind the hero, slow light washes in the brand colours, a glow that follows the pointer, a rim light on panels). Deep or dark sections get light and grain, never a flat black or grey. Glass on one or two surfaces only (the floating navigation, one panel); no random orbs and no off-brand purple',
     'The harness writes the atmosphere as CSS custom properties (site/src/styles/atmosphere.css): --surface-1..3, --surface-glass, --glass-blur, --border-subtle, --border-glow, --gradient-<name>, --light-radial, --radius-sm|md|lg, --elevation-1..3, --ease-out, --dur-*. The builder styles the site with them',
   ],
   'section-plan': [
@@ -154,11 +155,13 @@ const VISUAL_FIRST = {
     'A section draws on a crux bucket that has facts. If its bucket is empty in research/crux.json, plan around the gap and say so in its purpose; never plan a section that would need invented content',
     'Every section names its "media": "photo", "video", "custom-authored" (SVG, CSS art or a shader made for the site), "x-factor-tool" (a calculator, audience switcher, comparison or deep FAQ the visitor uses) or "none". No floating orbs, blobs or random 3D: every visual has a job',
     `Describe how every section LOOKS in "visual", using ${LIB}: "archetype" (a pattern id, or "custom"), "focalPoint" (what the eye lands on first), "layers" (back: background effect or light; mid: imagery; front: type and controls), "imageTreatment", "interaction" (what hover, scroll or tap does), "transitionIn" (how it arrives) and "mobileComposition" (how it recomposes on a phone, not just stacks). Not "a product gallery with three cards" but, for example: an asymmetric gallery, one large featured product on the left two-thirds, two smaller supporting products stacked on the right, specifications floating over the featured image on a glass chip, a hover that lifts the image and shifts its light, a crossfade between products, and on a phone a swipeable row with the featured product first`,
+    'Show, do not tell: every core section of a primary or supporting page has a visual anchor. Media "none" is only for the step 6 decision FAQ and utility sections; a section of text alone is a wireframe and is refused. For a software or service product the anchor is the product itself: a live terminal (terminal-hero), the process as a glowing stepper (pipeline-stepper), a live check board (status-matrix), before and after (before-after-slider), a real screen in a browser frame (browser-frame-showcase), a spotlight bento of capabilities (spotlight-bento), counting real numbers (counter-band), tabbed demos (tabbed-demo). These are native components in site/src/components/showcase/ (see their patterns in the library); plan their content (the commands, the steps, the checks) in the section\'s visual. The hero never sits on a flat void: its back layer is light, a gradient, texture or an image',
     'Neighbouring sections never share an archetype, at most one section per page is a card or grid archetype, and the home hero uses the archetype design/direction.json artDirection.hero chose. Treat hero, navigation, products, gallery, testimonials, call to action, FAQ and footer each as a designed composition',
     'Plan the navigation and footer in "chrome": "navigation" and "footer", each with its "archetype" (the one the art direction chose), "composition", "mobile" and "behaviour" (on scroll, on open, on hover)',
   ],
   'asset-plan': [
     'Every section whose media is "photo" lists a photo asset, "video" a video, and "custom-authored" an svg, illustration, css-art, shader or frames asset. No 3D asset unless the media step chose one',
+    'Imagery, in this order: the client\'s own photos and screens; for software, authored product visuals (a terminal, a browser frame around a real screenshot of the product or of work it made, a diagram), as css-art or svg assets; licensed photos (Unsplash, Pexels or CC0, source "licensed", with the photographer, the page URL and the licence recorded) where real places, people or objects matter; and generated images from design/media-prompts.json when the operator has an image generator. Never leave a core section without its visual because no client photo exists',
     'Every photo has a "treatment" that follows design/direction.json artDirection.imageTreatment: duotone in the palette, a mask or shaped crop, a frame, grain, a light leak. A stock photo with no treatment looks like stock',
   ],
   'motion-plan': [
@@ -173,7 +176,7 @@ const VISUAL_FIRST = {
 // before anything is built, against the Avoiding AI Slop checklist, and answers the five litmus questions.
 const SLOP_REVIEW = [
   'Judge the plan, the copy (content/copy.json), the media prompts (design/media-prompts.json) and the media check (design/media-review.json) together, as one site, before any of it is built',
-  'Each of these is a blocking finding against the stage that owns it: everything is a card; the same three-card section; repeated rounded rectangles; purple gradients; random floating orbs or decorative 3D; typography without personality; generic centred headings; cramped sections with no room to breathe; the same layout repeated across neighbouring sections; the same hero structure every project has (headline left with a photo right, or centred over a photo); random AI graphics; stock images with no visual concept; animation with no purpose; the same three-layer text stack in every section; generic headlines with no marketing voice; a hero with no memorable focal point or hook; no user flow between sections and pages; rounded corners, shadows and glass used everywhere; harsh brutalist boxes, three flat colours with no depth, light or texture, and crude 90s forms; more decoration than intention; a mobile layout that is only the desktop stacked',
+  'Each of these is a blocking finding against the stage that owns it: everything is a card; the same three-card section; repeated rounded rectangles; purple gradients; random floating orbs or decorative 3D; typography without personality; generic centred headings; cramped sections with no room to breathe; the same layout repeated across neighbouring sections; the same hero structure every project has (headline left with a photo right, or centred over a photo); random AI graphics; stock images with no visual concept; animation with no purpose; the same three-layer text stack in every section; generic headlines with no marketing voice; a hero with no memorable focal point or hook; no user flow between sections and pages; rounded corners, shadows and glass used everywhere; harsh brutalist boxes, three flat colours with no depth, light or texture, and crude 90s forms; more decoration than intention; a mobile layout that is only the desktop stacked; a core section of text alone, with no visual anchor (a wireframe); a flat black or grey void behind a section',
   'Demand, and send back when missing: distinct section compositions; strong visual hierarchy; brand-specific storytelling; intentional negative space; premium imagery with a treatment; creative navigation and footer; meaningful interaction; one consistent art direction (design/direction.json artDirection and design/design-system.json atmosphere) carried into every section\'s "visual"',
   'Answer the six litmus questions in "litmus", each "yes" or "no" with a note: couldBeAnyCompany (could this site belong to any company?), worksWithoutDecoration (with the effects switched off, by reduced motion or no WebGL, do the structure and hierarchy still stand? This does not ask for a site without effects), artDirected (do depth, light, imagery and motion all come from one concept?), everySectionHasAReason (does every section have a clear reason to exist in the six-step hierarchy?), claimsRealAndSourced (are all claims real and sourced?), rhythmAndPointOfView (does the page have rhythm, hierarchy and a memorable point of view?). Any failing answer (yes to the first, no to the others) means verdict "changes", with a blocking finding naming the stage and the exact change',
 ];
@@ -395,6 +398,23 @@ function writeAtmosphere(dir) {
   writeFileSync(join(dir, 'site', 'src', 'styles', 'atmosphere.css'), atmosphereCss(system.atmosphere));
 }
 
+// Workflow 2: the starter's native showcase components (terminal, browser frame, pipeline stepper, check
+// matrix, compare slider, spotlight grid, counters, tabs, ambient light, interactions) are copied into a
+// site made before they existed. A file the site already has is kept: the foundation may have restyled it.
+export function syncShowcase(dir) {
+  if (workflowVersion(dir) < 2 || !existsSync(join(dir, 'site', 'package.json'))) return [];
+  const from = join(ROOT, 'starters', 'astro-base', 'src', 'components', 'showcase');
+  const to = join(dir, 'site', 'src', 'components', 'showcase');
+  mkdirSync(to, { recursive: true });
+  const added = [];
+  for (const name of readdirSync(from)) {
+    if (existsSync(join(to, name))) continue;
+    cpSync(join(from, name), join(to, name));
+    added.push(name);
+  }
+  return added;
+}
+
 // Puts the chosen 3D model and video into the site: the Scene3D section for a model (the APP-03 recipes,
 // used as an accent, not as the site's approach) and the files under site/public/.
 function placeMedia(dir, brief) {
@@ -509,6 +529,7 @@ const PLANS = {
     if (!existsSync(join(dir, 'site', 'package.json'))) scaffoldSite(project, { actor: 'lead-developer', ...opts });
     placeMedia(dir, brief);
     writeAtmosphere(dir);
+    syncShowcase(dir);
     const direction = readJson(join(dir, FILES.direction));
     const approaches = [direction.primaryApproach, ...direction.combination.map((c) => c.approach)];
     copyReference(dir, direction.primaryApproach);
@@ -532,6 +553,7 @@ const PLANS = {
           'Turn design/design-system.json into the site\'s foundation: site/src/styles/ holds the system as custom properties and base type (secondary colour, hierarchy, spacing, grid, surfaces). tokens.json stays as it is',
           'Rewrite the Header and Footer to the direction, reading their text from site/src/copy.json (a copy of content/copy.json): nav, navCta, footer. The header behaves as the motion plan\'s navigation says, and the footer is a designed part of the site, not a copyright line',
           'Under workflow 2, build the Header as design/section-plan.json chrome.navigation and the Footer as chrome.footer describe, and mark each outer element with data-archetype="<its archetype>". Keep site/src/styles/atmosphere.css as the harness wrote it and style buttons, surfaces, cards and panels with its variables (radius, elevation, glass, glow, gradients, light, grain) and the utilities in global.css (.surface-raised, .glass, .glow-border, .mesh-bg, .radial-light, .grain, .lift). The primary button\'s radius and depth are design-system components.buttons; do not flatten or square what the system did not',
+          'Under workflow 2, include site/src/components/showcase/Interactions.astro once in the layout (scroll reveals with data-reveal, magnetic buttons with data-magnetic, .btn-glow edges). The showcase components in site/src/components/showcase/ (Ambient, Terminal, BrowserFrame, PipelineStepper, GateMatrix, CompareSlider, SpotlightGrid, StatCounter, Tabs) are there for the pages: restyle them to the design system if needed, and keep their behaviour, accessibility and reduced-motion handling',
           'Add site/src/lib/motion.js: the motion plan\'s shared behaviour for this approach, wired from data-motion attributes. Reduced motion shows every word, fully visible. Use the approach\'s recipes in site/src/lib/ when they fit',
           'Keep the starter\'s page routes and the skip link. Do not write page sections: each page is built next, in parallel, by its own task, and none of them may edit these shared files, so put everything the pages share here',
           'Prepare site/public for every page: only the files design/asset-plan.json lists, and any image rendered under 300 px wide gets its own small file (a -thumb variant or sized copy). Add the packages the approaches need to site/package.json',
@@ -559,6 +581,7 @@ const PLANS = {
             `Each of those files is a placeholder now. Replace it with the real component for its section in design/section-plan.json. Each component receives its copy as props (headline, subheadline, body, items, cta, eyebrow, note, as in site/src/copy.json)`,
           'Implement the composition exactly as specified: the placement, overlap, scale, background and typography it names, at desktop, tablet and mobile. Use bespoke layout for each section, and use the design system\'s properties, never hard-coded colours or fonts',
           'Under workflow 2, build each section as its "visual" says: the archetype, the focal point, the three layers (background effect or light, imagery, type and controls), the image treatment, the interaction, the entrance and the phone composition. Give each section\'s outer element data-archetype="<visual.archetype>". Nothing may cover a heading or a line of body text. If a planned effect cannot be built within the budget, use its fallback and say so in your report; never drop it silently',
+          'Under workflow 2, a section whose archetype is one of the showcase patterns (terminal-hero, pipeline-stepper, status-matrix, before-after-slider, browser-frame-showcase, spotlight-bento, counter-band, tabbed-demo, ambient-light-field) uses its component from site/src/components/showcase/, filled with this site\'s real content. Every core section shows its visual anchor; a deep section gets the Ambient light field, never a flat void',
           'Render every string of copy exactly as given, unbroken in the HTML, so it can be verified. Line-splitting for animation happens at runtime, in JavaScript',
           'Assets: client or licensed images come from /<file> under site/public/. Authored assets are made here as detailed inline SVG or CSS, as the plan describes; they must look finished. Give each planned asset\'s outermost element data-asset="<asset id>"',
           'Motion: for each motion id a section uses, put data-motion="<motion id>" on the element that moves or responds, and implement the behaviour through site/src/lib/motion.js. Hover motions need a real visible change on hover',

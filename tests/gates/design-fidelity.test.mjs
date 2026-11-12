@@ -234,3 +234,22 @@ test('workflow 2: a build that carries the atmosphere and the archetypes passes 
   const old = await fidelity(project(GOOD));
   assert.ok(!old.findings.some((f) => ['atmosphere-missing', 'art-drift', 'chrome-drift'].includes(f.id)));
 });
+
+test('workflow 2: a core section built as text alone is a wireframe; a showcase component or an image anchors it', { skip }, async () => {
+  const anchored = () => {
+    const s = artSpec();
+    const page = s['design/section-plan.json'].pages[0];
+    page.flow = 'primary';
+    page.sections[0].hierarchyStep = 1;
+    page.sections[1].hierarchyStep = 2;
+    return s;
+  };
+  const r = await fidelity(project(GOOD, anchored()));
+  assert.ok(r.findings.some((f) => f.id === 'text-only-section' && /Section proof renders as text alone/.test(f.message)), JSON.stringify(r.findings.map((f) => f.id)));
+  assert.ok(!r.findings.some((f) => f.id === 'text-only-section' && /promise/.test(f.message)), 'the hero has its SVG');
+  const terminal = GOOD.replace('<a id="glow"', '<figure data-visual="terminal" style="width:420px;height:240px;margin:0;background:#111"></figure><a id="glow"');
+  const ok = await fidelity(project(terminal, anchored()));
+  assert.ok(!ok.findings.some((f) => f.id === 'text-only-section'), JSON.stringify(ok.findings.filter((f) => f.id === 'text-only-section')));
+  // A workflow 1 project is not held to it.
+  assert.ok(!(await fidelity(project(GOOD))).findings.some((f) => f.id === 'text-only-section'));
+});

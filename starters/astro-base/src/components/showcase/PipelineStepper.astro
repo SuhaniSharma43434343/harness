@@ -1,0 +1,106 @@
+---
+// A process shown as a glowing rail of steps with approval gates between them: the visitor clicks or
+// tabs through the steps (or it advances on its own while in view), the rail fills to the active step,
+// and the detail panel shows what that step does. Gates are badges on the rail that light up once the
+// rail passes them. On a phone the rail scrolls sideways with snap points.
+// Props: steps: [{ id, label, detail, gate? }] (gate: a badge after this step, e.g. "B1"),
+// autoplay (ms per step while in view; 0 turns it off; default 2600), label (screen-reader name).
+const { steps = [], autoplay = 2600, label = 'Process' } = Astro.props;
+const uid = `pipe-${Math.random().toString(36).slice(2, 8)}`;
+---
+<div class="pipe" data-pipeline data-autoplay={autoplay} data-visual="pipeline" style={`--count:${steps.length}`}>
+  <div class="pipe__rail" role="tablist" aria-label={label}>
+    <span class="pipe__track" aria-hidden="true"><span class="pipe__fill"></span></span>
+    {steps.map((s, i) => (
+      <div class="pipe__stop">
+        <button class="pipe__node" role="tab" type="button" id={`${uid}-tab-${i}`} aria-controls={`${uid}-panel-${i}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-index={i}>
+          <span class="pipe__dot" aria-hidden="true"></span>
+          <span class="pipe__id">{s.id}</span>
+          <span class="pipe__label">{s.label}</span>
+        </button>
+        {s.gate && <span class="pipe__gate" data-gate={s.gate}><span class="visually-hidden">Approval gate </span>{s.gate}</span>}
+      </div>
+    ))}
+  </div>
+  <div class="pipe__panels">
+    {steps.map((s, i) => (
+      <div class="pipe__panel" role="tabpanel" id={`${uid}-panel-${i}`} aria-labelledby={`${uid}-tab-${i}`} hidden={i !== 0}>
+        <p class="pipe__step"><span>{s.id}</span> {s.label}{s.gate && <span class="pipe__panel-gate">then approval {s.gate}</span>}</p>
+        <p class="pipe__detail">{s.detail}</p>
+      </div>
+    ))}
+  </div>
+</div>
+
+<style>
+  .pipe { --glow: var(--color-accent); position: relative; }
+  .pipe__rail { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(7.5rem, 1fr); gap: 0; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0.5rem 1.6rem 1.25rem 0.25rem; scrollbar-width: thin; }
+  .pipe__track { position: absolute; left: 3.75rem; right: 3.75rem; top: calc(0.5rem + 1.05rem); height: 2px; background: color-mix(in oklab, var(--color-fg) 14%, transparent); border-radius: 2px; min-width: calc(var(--count) * 7.5rem - 7.5rem); }
+  .pipe__fill { position: absolute; inset: 0 auto 0 0; width: calc(var(--progress, 0) * 100%); background: linear-gradient(90deg, var(--color-primary), var(--glow)); box-shadow: 0 0 12px var(--glow), 0 0 2px var(--glow); border-radius: inherit; transition: width var(--dur-slow, 600ms) var(--ease-out, ease-out); }
+  .pipe__stop { position: relative; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; }
+  .pipe__node { all: unset; box-sizing: border-box; cursor: pointer; display: grid; justify-items: center; gap: 0.35rem; padding: 0 0.4rem; text-align: center; width: 100%; border-radius: var(--radius-md, 10px); }
+  .pipe__node:focus-visible { outline: 2px solid var(--glow); outline-offset: 4px; }
+  .pipe__dot { width: 1.1rem; height: 1.1rem; margin-top: 0.5rem; border-radius: 50%; background: var(--color-bg); border: 2px solid color-mix(in oklab, var(--color-fg) 30%, transparent); transition: all var(--dur-base, 300ms) var(--ease-out, ease-out); }
+  .pipe__node.is-done .pipe__dot { background: var(--color-primary); border-color: var(--color-primary); }
+  .pipe__node[aria-selected='true'] .pipe__dot { background: var(--glow); border-color: var(--glow); box-shadow: 0 0 0 6px color-mix(in oklab, var(--glow) 22%, transparent), 0 0 24px var(--glow); transform: scale(1.15); }
+  .pipe__id { font-family: var(--font-mono, ui-monospace, Menlo, Consolas, monospace); font-size: 0.72rem; letter-spacing: 0.08em; color: color-mix(in oklab, var(--color-fg) 55%, transparent); }
+  .pipe__label { font-size: 0.86rem; line-height: 1.25; color: color-mix(in oklab, var(--color-fg) 78%, transparent); }
+  .pipe__node[aria-selected='true'] .pipe__label { color: var(--color-fg); font-weight: 600; }
+  .pipe__node:hover .pipe__label { color: var(--color-fg); }
+  .pipe__gate { position: absolute; right: -0.95rem; top: 0.35rem; z-index: 1; display: grid; place-items: center; min-width: 1.9rem; height: 1.45rem; padding: 0 0.35rem; border-radius: 6px; font: 700 0.68rem/1 var(--font-mono, ui-monospace, Menlo, Consolas, monospace); letter-spacing: 0.04em; color: color-mix(in oklab, var(--color-fg) 60%, transparent); background: var(--color-bg); border: 1px solid color-mix(in oklab, var(--color-fg) 22%, transparent); transition: all var(--dur-base, 300ms) var(--ease-out, ease-out); }
+  .pipe__gate.is-lit { color: var(--color-bg); background: var(--glow); border-color: var(--glow); box-shadow: 0 0 0 4px color-mix(in oklab, var(--glow) 20%, transparent), 0 0 22px color-mix(in oklab, var(--glow) 80%, transparent); }
+  .pipe__panels { position: relative; margin-top: 0.5rem; padding: 1.4rem 1.6rem; border-radius: var(--radius-lg, 14px); background: color-mix(in oklab, var(--surface-1, var(--color-surface)) 85%, transparent); border: 1px solid color-mix(in oklab, var(--color-fg) 10%, transparent); box-shadow: var(--elevation-2, 0 10px 30px rgba(0,0,0,.2)); min-height: 8.5rem; overflow: hidden; }
+  .pipe__panels::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(60% 120% at 0% 0%, color-mix(in oklab, var(--glow) 12%, transparent), transparent 70%); }
+  .pipe__panel { position: relative; animation: pipe-in var(--dur-base, 300ms) var(--ease-out, ease-out); }
+  .pipe__step { margin: 0 0 0.5rem; font-family: var(--font-display); font-size: var(--step-1, 1.25rem); color: var(--color-fg); }
+  .pipe__step span:first-child { font-family: var(--font-mono, ui-monospace, Menlo, Consolas, monospace); font-size: 0.75em; color: var(--glow); margin-right: 0.4rem; }
+  .pipe__panel-gate { margin-left: 0.6rem; font-family: var(--font-mono, ui-monospace, Menlo, Consolas, monospace); font-size: 0.62em; padding: 0.2em 0.55em; border-radius: 6px; border: 1px solid var(--glow); color: var(--glow); vertical-align: 0.2em; }
+  .pipe__detail { margin: 0; color: color-mix(in oklab, var(--color-fg) 78%, transparent); max-width: 62ch; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  @keyframes pipe-in { from { opacity: 0; transform: translateY(6px); } }
+  @media (prefers-reduced-motion: reduce) { .pipe__fill, .pipe__dot, .pipe__gate { transition: none; } .pipe__panel { animation: none; } }
+</style>
+
+<script>
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const root of document.querySelectorAll<HTMLElement>('[data-pipeline]')) {
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('.pipe__node')];
+    const panels = [...root.querySelectorAll<HTMLElement>('.pipe__panel')];
+    const gates = [...root.querySelectorAll<HTMLElement>('.pipe__gate')];
+    const rail = root.querySelector<HTMLElement>('.pipe__rail')!;
+    let active = 0;
+    let timer = 0;
+    let paused = false;
+    const select = (i: number, focus = false, scroll = true) => {
+      active = (i + tabs.length) % tabs.length;
+      tabs.forEach((t, k) => {
+        t.setAttribute('aria-selected', String(k === active));
+        t.tabIndex = k === active ? 0 : -1;
+        t.classList.toggle('is-done', k < active);
+      });
+      panels.forEach((p, k) => (p.hidden = k !== active));
+      gates.forEach((g) => g.classList.toggle('is-lit', Number(g.parentElement!.querySelector<HTMLElement>('.pipe__node')!.dataset.index) < active));
+      root.style.setProperty('--progress', String(tabs.length > 1 ? active / (tabs.length - 1) : 1));
+      const node = tabs[active].parentElement!;
+      if (scroll && rail.scrollWidth > rail.clientWidth) rail.scrollTo({ left: node.offsetLeft - rail.clientWidth / 2 + node.clientWidth / 2, behavior: reduce ? 'auto' : 'smooth' });
+      if (focus) tabs[active].focus();
+    };
+    tabs.forEach((t, i) => t.addEventListener('click', () => { paused = true; select(i); }));
+    rail.addEventListener('keydown', (e) => {
+      const keys: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+      if (e.key in keys) { e.preventDefault(); paused = true; select(active + keys[e.key], true); }
+      if (e.key === 'Home') { e.preventDefault(); paused = true; select(0, true); }
+      if (e.key === 'End') { e.preventDefault(); paused = true; select(tabs.length - 1, true); }
+    });
+    root.addEventListener('pointerenter', () => (paused = true));
+    root.addEventListener('pointerleave', () => (paused = false));
+    root.addEventListener('focusin', () => (paused = true));
+    select(0, false, false);
+    const every = Number(root.dataset.autoplay) || 0;
+    if (!every || reduce) continue;
+    new IntersectionObserver(([e]) => {
+      clearInterval(timer);
+      if (e.isIntersecting) timer = window.setInterval(() => { if (!paused) select(active + 1, false); }, every);
+    }, { threshold: 0.4 }).observe(root);
+  }
+</script>

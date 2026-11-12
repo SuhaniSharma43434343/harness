@@ -48,8 +48,10 @@ function avoided(brief, ...names) {
 
 // Ranked font pairs: a display face and a body face that suit the tone. Pairs that mix
 // categories (serif with sans) get a small bonus, so the directions differ in type, not only in colour.
+// Faces marked generic (Inter, Space Grotesk and the like) are on most generated sites, so they are
+// never offered.
 function rankPairs(fonts, w, brief) {
-  const ok = fonts.filter((f) => !avoided(brief, f.family));
+  const ok = fonts.filter((f) => !f.generic && !avoided(brief, f.family));
   const pairs = [];
   for (const display of ok) {
     for (const body of ok.filter((f) => f.body)) {
@@ -101,6 +103,9 @@ export async function proposeDirections(brief, decision, { count = 3, catalog = 
     .filter((p) => !(noDark && p.mode === 'dark') && !avoided(brief, p.name, p.id))
     .map((p) => ({ ...p, key: p.id, score: score(p.tags, w) }))
     .sort(byScore);
+  // The machine-made default palettes (cool grey with one orange, navy with bright blue, violet) come
+  // last, offered only when nothing else is left.
+  palettes = [...palettes.filter((p) => !p.generic), ...palettes.filter((p) => p.generic)];
   const colours = brief.brand.existingAssets?.colours ?? [];
   if (colours.length) palettes = [{ ...clientPalette(colours, palettes.find((p) => p.mode === 'light') ?? palettes[0]), key: 'client', score: 99 }, ...palettes];
 
@@ -129,7 +134,7 @@ export async function proposeDirections(brief, decision, { count = 3, catalog = 
     const direction = {
       id,
       name: `${palette.name}, ${layout}`,
-      rationale: `${pair.display.family} with ${pair.body.family} and the ${palette.name.toLowerCase()} palette suit a ${brief.brand.tone.join(', ')} tone; a ${layout} layout${goal ? ` built around "${goal}"` : ''}.`,
+      rationale: `${palette.origin ? `${palette.origin} ` : ''}${pair.display.family} with ${pair.body.family} for a ${brief.brand.tone.join(', ')} tone; a ${layout} layout${goal ? ` built around "${goal}"` : ''}.`,
       typography: { display: fontRef(pair.display), body: fontRef(pair.body), scaleRatio },
       colour: { mode: palette.mode, tokens: { ...palette.tokens }, contrast: [] },
       motionIntensity: motion,

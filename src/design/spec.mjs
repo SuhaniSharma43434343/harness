@@ -488,6 +488,25 @@ function visualProblems(plan, direction) {
   return problems;
 }
 
+// Workflow 2, the anti-wireframe rule: every core section of a primary or supporting page has a visual
+// anchor, a photo or video, an authored visual (a product mockup, terminal, browser frame, diagram,
+// illustration) or a tool the visitor uses. A section of text alone is a wireframe. Only the step 6
+// decision FAQ and utility sections may be text. The hero never sits on a flat void.
+const FLAT_BACK = /^\s*(none|nothing|flat|plain|solid|the page background|page background|blank|empty)\b/i;
+export function anchorProblems(plan) {
+  const problems = [];
+  for (const page of pagesOf(plan)) {
+    if (!['primary', 'supporting'].includes(page.flow)) continue;
+    for (const s of page.sections) {
+      if (s.media !== 'none' || s.hierarchyStep === 'none' || s.hierarchyStep === 6) continue;
+      problems.push(`${s.id}: a core section with media "none" is a wireframe. Give it a visual anchor: a photo or video, an authored visual ("custom-authored": a product mockup, terminal, browser frame, diagram, illustration) or a tool the visitor uses ("x-factor-tool"), and list its asset`);
+    }
+    const hero = page.flow === 'primary' ? page.sections[0] : null;
+    if (hero?.visual && FLAT_BACK.test(hero.visual.layers?.back ?? '')) problems.push(`${hero.id}: the hero's back layer is "${hero.visual.layers.back}"; a first screen never sits on a flat void. Give it light, a gradient, texture or an image from the art direction`);
+  }
+  return problems;
+}
+
 // Workflow 2, the techniques a motion plan names: known, and within the approach's script budget.
 function techniqueProblems(m, direction) {
   const problems = [];
@@ -668,7 +687,7 @@ export const CHECKS = {
     }
     const heroSection = homePlan?.sections?.[0];
     if (heroSection && CENTRED_HERO.test(heroSection.composition) && !BROKEN_GRID.test(heroSection.composition)) problems.push('design/section-plan.json: the home hero is a centred layout with nothing overlapping or bleeding; give it scale contrast and one element that breaks the grid');
-    if (workflowVersion(dir) >= 2) problems.push(...hierarchyProblems(plan, { crux: read(dir, FILES.crux), assets: assets?.assets ?? [] }), ...visualProblems(plan, direction));
+    if (workflowVersion(dir) >= 2) problems.push(...hierarchyProblems(plan, { crux: read(dir, FILES.crux), assets: assets?.assets ?? [] }), ...visualProblems(plan, direction), ...anchorProblems(plan));
     return problems;
   },
 

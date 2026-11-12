@@ -48,6 +48,23 @@ const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const dist = (a, b) => Math.hypot(...rgb(a).map((x, i) => x - rgb(b)[i]));
 const isZero = (len) => /^0(px|rem|em|%)?$/.test(String(len).trim());
 const isNone = (shadow) => /^none$/i.test(String(shadow).trim());
+const words = (s) => String(s ?? '').trim().split(/\s+/).filter(Boolean).length;
+// A #rrggbb or rgb()/rgba() colour as hue (degrees), saturation and lightness (0 to 1), or null.
+function hsl(colour) {
+  const s = String(colour ?? '').trim();
+  const m = /^#([0-9a-f]{6})$/i.exec(s);
+  const parts = m ? rgb(s) : (/^rgba?\(([^)]+)\)/i.exec(s)?.[1].split(/[\s,/]+/).slice(0, 3).map(Number) ?? null);
+  if (!parts || parts.some((x) => Number.isNaN(x))) return null;
+  const [r, g, b] = parts.map((x) => x / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (!d) return { h: 0, s: 0, l };
+  const sat = d / (1 - Math.abs(2 * l - 1));
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return { h: (h * 60 + 360) % 360, s: sat, l };
+}
 
 // A gradient stop is on-brand when it is one of the B2 colours, or a mix of two of them (tints and
 // shades included, by mixing with the background or the text colour).
@@ -75,6 +92,8 @@ export function atmosphereProblems(a, palette) {
   if (square && flat && !lit && !textured) problems.push(`${where} is crude brutalism: square corners, no depth, no light and no texture. Give it a radius scale, elevation, and a gradient or texture that come from the concept`);
   const sources = [!flat, lit, layered, textured].filter(Boolean).length;
   if (sources < 2) problems.push(`${where} has depth from only ${sources} source${sources === 1 ? '' : 's'}; use at least two of elevation, gradients or light, layered surfaces and texture`);
+  // Ambient light is part of the system: a dark or deep page without it is a flat void.
+  if (words(a.lighting) < 4 || /^\s*(none|no|n\/a|flat|nothing)\b/i.test(a.lighting)) problems.push(`${where}.lighting must say where light falls (a glow behind the hero, a wash that follows the pointer, a rim light on panels); a page with no light is a flat void`);
   if (a.gradients.length > 3) problems.push(`${where} has ${a.gradients.length} gradients; more than three is decoration, not a system`);
   if (/\b(every|all|everything|each)\b/i.test(a.surfaces.glass.use)) problems.push(`${where}: glass on every surface is decoration; give it one job (for example the floating navigation)`);
   const blur = parseFloat(a.surfaces.glass.blur);
@@ -82,6 +101,12 @@ export function atmosphereProblems(a, palette) {
   for (const g of a.gradients) {
     const off = g.stops.filter((s) => !onBrand(s, palette));
     if (off.length) problems.push(`${where}: gradient "${g.name}" uses ${off.join(', ')}, which is not one of the B2 colours or a mix of them`);
+  }
+  // The stock AI-product look: a near-black navy ground lit with neon blue, cyan or violet.
+  const ground = hsl(a.surfaces.base);
+  if (ground && ground.l < 0.14 && ground.h >= 200 && ground.h <= 265 && ground.s > 0.12) {
+    const lights = [a.borders.glow, ...a.gradients.flatMap((g) => g.stops)].map(hsl).filter(Boolean);
+    if (lights.some((c) => c.s > 0.5 && c.l > 0.35 && c.h >= 170 && c.h <= 290)) problems.push(`${where}: a near-black navy ground lit with neon blue, cyan or violet is the stock AI-product look; take the ground and the light from this brand's world`);
   }
   return problems;
 }

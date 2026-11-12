@@ -1,0 +1,42 @@
+---
+// A browser window around a screenshot, a live demo or a mockup: a slim bar with the address, a glowing
+// edge, and an optional tilt that settles flat as it scrolls into view. Put an <img> (with width and
+// height) or any markup in the slot.
+// Props: url (shown in the address bar), tilt (boolean), label (screen-reader name), ratio (e.g. "16/10").
+const { url = 'example.com', tilt = false, label, ratio } = Astro.props;
+---
+<figure class:list={['browser', { 'browser--tilt': tilt }]} data-visual="browser-frame" data-browser role="group" aria-label={label ?? `A page at ${url}`}>
+  <div class="browser__bar" aria-hidden="true">
+    <span class="browser__dots"><i></i><i></i><i></i></span>
+    <span class="browser__url"><svg viewBox="0 0 16 16" width="11" height="11"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2M3.5 7h9v6.5h-9z" fill="none" stroke="currentColor" stroke-width="1.4" /></svg>{url}</span>
+    <span class="browser__spacer"></span>
+  </div>
+  <div class="browser__view" style={ratio ? `aspect-ratio:${ratio}` : undefined}>
+    <slot />
+  </div>
+</figure>
+
+<style>
+  .browser { margin: 0; position: relative; border-radius: var(--radius-lg, 14px); overflow: hidden; background: var(--surface-1, var(--color-surface));
+    border: 1px solid color-mix(in oklab, var(--color-fg) 12%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-primary) 14%, transparent), 0 40px 90px -40px color-mix(in oklab, var(--color-primary) 55%, transparent), var(--elevation-3, 0 20px 50px rgba(0,0,0,.3));
+    transition: transform var(--dur-slow, 600ms) var(--ease-out, ease-out); }
+  .browser--tilt { transform: perspective(1400px) rotateX(10deg) scale(0.96); transform-origin: 50% 0; }
+  .browser--tilt.is-settled { transform: none; }
+  .browser__bar { display: flex; align-items: center; gap: 0.75rem; padding: 0.55rem 0.8rem; background: color-mix(in oklab, var(--surface-1, var(--color-surface)) 80%, var(--color-fg) 5%); border-bottom: 1px solid color-mix(in oklab, var(--color-fg) 8%, transparent); }
+  .browser__dots { display: inline-flex; gap: 6px; flex: none; }
+  .browser__dots i { width: 10px; height: 10px; border-radius: 50%; background: color-mix(in oklab, var(--color-fg) 20%, transparent); }
+  .browser__url { flex: 1 1 auto; max-width: 28rem; margin-inline: auto; display: flex; align-items: center; justify-content: center; gap: 0.4rem; padding: 0.25rem 0.8rem; border-radius: 999px; background: color-mix(in oklab, var(--color-bg) 70%, transparent); color: color-mix(in oklab, var(--color-fg) 62%, transparent); font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .browser__spacer { width: 42px; flex: none; }
+  .browser__view { position: relative; overflow: hidden; background: var(--color-bg); }
+  .browser__view :global(img), .browser__view :global(video) { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  @media (max-width: 600px) { .browser__spacer { display: none; } .browser--tilt { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .browser, .browser--tilt { transform: none; transition: none; } }
+</style>
+
+<script>
+  for (const el of document.querySelectorAll<HTMLElement>('[data-browser].browser--tilt')) {
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { el.classList.add('is-settled'); io.disconnect(); } }, { threshold: 0.25 });
+    io.observe(el);
+  }
+</script>

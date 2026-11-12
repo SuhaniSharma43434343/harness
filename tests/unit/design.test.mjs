@@ -81,3 +81,17 @@ test('checkDesignRules catches contrast, licences, sameness, a bad choice, claim
   assert.ok(ids(checkDesignRules({ ...good, directions: good.directions.slice(0, 2) }, brief)).includes('too-few'));
   assert.ok(ids(checkDesignRules({}, brief)).includes('schema'));
 });
+
+test('the machine-made defaults are never offered: no generic face, and generic palettes only when nothing else is left', async () => {
+  const genericFaces = new Set(catalog.fonts.filter((f) => f.generic).map((f) => f.family));
+  const genericPalettes = catalog.palettes.filter((p) => p.generic);
+  assert.ok(genericFaces.has('Inter') && genericFaces.has('Space Grotesk'));
+  assert.deepEqual(genericPalettes.map((p) => p.id).sort(), ['graphite', 'midnight', 'violet-pop']);
+  for (const p of catalog.palettes.filter((x) => !x.generic && !['ink-paper', 'warm-earth', 'forest', 'coastal', 'citrus', 'noir-gold', 'rose-clay'].includes(x.id))) assert.ok(p.origin, `${p.id} says where its colours come from`);
+  for (const type of TYPES) {
+    for (const d of (await proposeDirections(sample(type))).directions) {
+      assert.ok(!genericFaces.has(d.typography.display.family) && !genericFaces.has(d.typography.body.family), `${type}: ${d.typography.display.family} / ${d.typography.body.family}`);
+      assert.ok(!genericPalettes.some((p) => p.tokens.bg === d.colour.tokens.bg && p.tokens.primary === d.colour.tokens.primary), `${type}: ${d.id}`);
+    }
+  }
+});

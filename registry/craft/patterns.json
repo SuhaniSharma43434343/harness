@@ -651,6 +651,138 @@
       ],
       "mobile": "Off: a poster or a short video.",
       "source": "Spline"
+    },
+    {
+      "id": "terminal-hero",
+      "category": "hero",
+      "name": "Live terminal hero",
+      "looks": "The headline and call to action on one side; on the other, a large terminal window with a glowing edge that types the product's real commands and prints their output line by line. Ambient light from the brand colours behind both. The product demonstrates itself in the first screen.",
+      "build": "site/src/components/showcase/Terminal.astro (lines with kind cmd, out, ok, warn) beside the headline, over site/src/components/showcase/Ambient.astro. Typing runs on view; every line is in the HTML.",
+      "when": "Developer tools, command-line products, APIs, anything whose value is what it does when run.",
+      "avoid": "Products a visitor never runs; fake output or invented numbers.",
+      "cost": "small-js",
+      "mobile": "Headline first, then the terminal full width, shorter lines; typing still plays.",
+      "source": "Forge showcase components (21st.dev, Origin UI terminal blocks)"
+    },
+    {
+      "id": "pipeline-stepper",
+      "category": "section-layout",
+      "name": "Glowing pipeline stepper",
+      "looks": "A horizontal rail of numbered steps joined by a line that fills with light up to the active step, approval gates as badges on the rail that light up once passed, and a detail panel below that changes with the step. It advances on its own while in view; the visitor can click or tab through.",
+      "build": "site/src/components/showcase/PipelineStepper.astro with steps [{ id, label, detail, gate }]. ARIA tabs; autoplay pauses on hover and focus and is off for reduced motion.",
+      "when": "A process, a workflow or a method with stages and checkpoints: the \"how it works\" section.",
+      "avoid": "Fewer than four steps (use a simple sequence) or steps with no detail to show.",
+      "cost": "small-js",
+      "mobile": "The rail scrolls sideways with snap points, the active step centred; the panel sits below.",
+      "source": "Forge showcase components (Linear, Vercel process diagrams)"
+    },
+    {
+      "id": "status-matrix",
+      "category": "section-layout",
+      "name": "Live check matrix",
+      "looks": "A board of status chips, each with a coloured light, a name and its result, that a scanning band sweeps over when it scrolls into view, turning each chip from waiting to passed or failed while a tally counts up.",
+      "build": "site/src/components/showcase/GateMatrix.astro with checks [{ id, label, status, detail }]. The final state is in the HTML; the scan only replays it.",
+      "when": "Quality checks, monitoring, compliance, test results: proof that something is checked.",
+      "avoid": "Invented results; more than about twenty chips.",
+      "cost": "small-js",
+      "mobile": "Chips flow into one or two columns; the scan still runs.",
+      "source": "Forge showcase components (status pages, CI dashboards)"
+    },
+    {
+      "id": "before-after-slider",
+      "category": "product",
+      "name": "Before and after slider",
+      "looks": "Two images of the same size, one over the other, split by a glowing vertical handle the visitor drags; labels in the top corners. It nudges once on entry so the visitor sees it moves.",
+      "build": "site/src/components/showcase/CompareSlider.astro with slot=\"before\" and slot=\"after\". The handle is a real range input, so it works with the keyboard.",
+      "when": "A transformation: a redesign, a renovation, a clean-up, an edit. Real before and after material only.",
+      "avoid": "Two unrelated images; a staged \"before\" made to look worse than it was.",
+      "cost": "small-js",
+      "mobile": "Full width, a taller ratio; dragging works with a thumb and does not block vertical scrolling.",
+      "source": "Forge showcase components (juxtapose-style comparisons)"
+    },
+    {
+      "id": "browser-frame-showcase",
+      "category": "product",
+      "name": "Product in a browser frame",
+      "looks": "A real screenshot or live demo inside a browser window with an address bar and a glowing edge, tilted back in perspective and settling flat as it scrolls in, often overlapping the section edge or a second frame.",
+      "build": "site/src/components/showcase/BrowserFrame.astro (url, tilt) around an <img> with width and height, or around a live component.",
+      "when": "Web products, sites the business built, dashboards: show the real thing.",
+      "avoid": "A blank or lorem-ipsum screen; a screenshot presented as the client's when it is not.",
+      "cost": "css-only",
+      "mobile": "Flat, full width, the address bar shortened.",
+      "source": "Forge showcase components (Stripe, Vercel product shots)"
+    },
+    {
+      "id": "spotlight-bento",
+      "category": "section-layout",
+      "name": "Spotlight bento grid",
+      "looks": "Tiles of different sizes (some two columns wide, some two rows tall) in a dense grid; a soft light follows the pointer across them and catches their borders. Each tile holds one idea with a small visual: a number, a diagram, a snippet.",
+      "build": "site/src/components/showcase/SpotlightGrid.astro with tiles as children (class span-2 or tall). It is the page's one card or grid section.",
+      "when": "Several related capabilities that each have something to show.",
+      "avoid": "Six identical tiles with an icon and two lines: that is the generic card grid.",
+      "cost": "small-js",
+      "mobile": "One column; tiles keep their visuals, the light is off on touch.",
+      "source": "Forge showcase components (21st.dev, Watermelon UI bento)"
+    },
+    {
+      "id": "counter-band",
+      "category": "section-layout",
+      "name": "Counting stats band",
+      "looks": "Three or four large numbers in the display face with a light gradient in them, each counting up from zero as the band scrolls in, a short label under each, on a band of light that separates two sections.",
+      "build": "site/src/components/showcase/StatCounter.astro for each number. The final number is in the HTML.",
+      "when": "Real, sourced numbers that matter to the buyer.",
+      "avoid": "Vanity or invented numbers; more than four.",
+      "cost": "small-js",
+      "mobile": "Two by two, numbers slightly smaller.",
+      "source": "Forge showcase components"
+    },
+    {
+      "id": "tabbed-demo",
+      "category": "product",
+      "name": "Tabbed demo",
+      "looks": "A pill tab bar with a glowing indicator that slides to the chosen tab, and below it a panel that swaps a mockup, a terminal or a screenshot per tab.",
+      "build": "site/src/components/showcase/Tabs.astro with a named slot per tab id.",
+      "when": "Several modes, audiences or features that each have their own demo.",
+      "avoid": "Hiding the main message in a second tab.",
+      "cost": "small-js",
+      "mobile": "The tab bar wraps or scrolls; panels full width.",
+      "source": "Forge showcase components (Origin UI tabs)"
+    },
+    {
+      "id": "ambient-light-field",
+      "category": "background",
+      "name": "Ambient light field",
+      "looks": "Two large, soft washes of light in the brand colours drifting very slowly behind the content, a glow that follows the pointer, fine grain, and optionally sparse particles rising. Never shapes: only light.",
+      "build": "site/src/components/showcase/Ambient.astro as the first child of a section with position: relative (props particles, follow, strength, tone, grain).",
+      "when": "Dark or deep sections that would otherwise be a flat void; heroes and closing calls to action.",
+      "avoid": "Every section at full strength; off-brand colours.",
+      "cost": "small-js",
+      "mobile": "Washes stay, pointer glow is off, particles are fewer.",
+      "source": "Forge showcase components (Linear, Raycast backgrounds)"
+    },
+    {
+      "id": "scroll-reveal",
+      "category": "interaction",
+      "name": "Fade and lift on scroll",
+      "looks": "Blocks below the first screen fade in and rise a few pixels as they arrive, staggered within a group.",
+      "build": "data-reveal (and style=\"--i:n\" for a stagger), wired by site/src/components/showcase/Interactions.astro. Nothing in the first screen waits.",
+      "when": "Most sections, lightly.",
+      "avoid": "Long delays; hiding the first screen.",
+      "cost": "small-js",
+      "mobile": "Same, shorter distance.",
+      "source": "Forge showcase components"
+    },
+    {
+      "id": "magnetic-glow-button",
+      "category": "interaction",
+      "name": "Magnetic glow button",
+      "looks": "The primary button leans a few pixels towards the pointer and a light runs along its edge where the pointer is, with a soft glow in the brand colours.",
+      "build": "class=\"button btn-glow\" and data-magnetic, wired by site/src/components/showcase/Interactions.astro.",
+      "when": "The one or two main calls to action.",
+      "avoid": "Every link on the page.",
+      "cost": "small-js",
+      "mobile": "A static glow; no pointer effect on touch.",
+      "source": "Forge showcase components (Motion.dev magnetic examples)"
     }
   ]
 }

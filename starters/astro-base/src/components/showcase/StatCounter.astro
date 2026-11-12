@@ -1,0 +1,41 @@
+---
+// A number that counts up from zero when it scrolls into view, with its label. The final number is in
+// the HTML, so it can be read without JavaScript and checked; reduced motion shows it at once. Use real,
+// sourced numbers only.
+// Props: value (number), prefix, suffix, label, decimals (default 0), duration (ms, default 1400).
+const { value = 0, prefix = '', suffix = '', label, decimals = 0, duration = 1400 } = Astro.props;
+const shown = Number(value).toFixed(decimals);
+---
+<div class="stat" data-visual="stat">
+  <p class="stat__value"><span aria-hidden="true">{prefix}<span data-count={value} data-decimals={decimals} data-duration={duration}>{shown}</span>{suffix}</span><span class="visually-hidden">{prefix}{shown}{suffix}</span></p>
+  {label && <p class="stat__label">{label}</p>}
+</div>
+
+<style>
+  .stat { position: relative; }
+  .stat__value { margin: 0; font-family: var(--font-display); font-weight: var(--weight-display, 700); font-size: clamp(2.6rem, 2rem + 3vw, 4.5rem); line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; background: linear-gradient(180deg, var(--color-fg) 30%, color-mix(in oklab, var(--color-accent) 70%, var(--color-fg))); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .stat__label { margin: 0.5rem 0 0; font-size: 0.9rem; color: color-mix(in oklab, var(--color-fg) 65%, transparent); max-width: 22ch; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+
+<script>
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      io.unobserve(e.target);
+      const el = e.target as HTMLElement;
+      const end = Number(el.dataset.count);
+      const dec = Number(el.dataset.decimals) || 0;
+      const dur = Number(el.dataset.duration) || 1400;
+      const t0 = performance.now();
+      const step = (t: number) => {
+        const p = Math.min(1, (t - t0) / dur);
+        el.textContent = (end * (1 - Math.pow(1 - p, 3))).toFixed(dec);
+        if (p < 1) requestAnimationFrame(step); else el.textContent = end.toFixed(dec);
+      };
+      requestAnimationFrame(step);
+    }
+  }, { threshold: 0.6 });
+  if (!reduce) for (const el of document.querySelectorAll('[data-count]')) io.observe(el);
+</script>

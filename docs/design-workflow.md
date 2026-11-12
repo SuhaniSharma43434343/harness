@@ -131,7 +131,28 @@ The direction is then planned and held to the choice. `forge go` shows the same 
     - `atmosphere-missing`: the page lacks the system's variables;
     - `art-drift`: a square primary button against a radius scale, a flat colour where light or texture was planned, or a section not marked with its archetype;
     - `chrome-drift`: the header or footer is not the planned archetype;
-    - `text-covered`: a solid box laid over a heading or text. Images over type, and anything marked `data-overlap`, are compositions, not mistakes.
+    - `text-covered`: a solid box laid over a heading or text. Images over type, and anything marked `data-overlap`, are compositions, not mistakes;
+    - `text-only-section`: a core section (steps 1 to 5 of a primary or supporting page) renders as text alone, with no image, video, canvas, SVG or `data-visual` element.
+
+**Show, don't tell (the anti-wireframe rule).** The forge-site rebuild had the right copy but read as a wireframe: 10 of its 19 sections were planned with `media: none`, there were no images, and the dark sections were flat. So under workflow 2:
+
+- **Every core section has a visual anchor.** On a primary or supporting page, a section in steps 1 to 5 with `media: none` is refused. Only the step 6 decision FAQ and utility sections may be text. The home hero's back layer may not be "none", "flat" or "the plain page".
+- **The atmosphere has light.** `atmosphere.lighting` must say where light falls; "none" or "flat" is refused as a flat void.
+- **Imagery has a fallback order:**
+    1. the client's own photos and screens;
+    2. for software, authored product visuals: a terminal, a browser frame around a real screenshot, a diagram;
+    3. licensed photos (Unsplash, Pexels or CC0, with the licence recorded);
+    4. generated images from the media prompts, when the operator has an image generator.
+
+  A missing client photo is never a reason for a section without a visual.
+- **Native showcase components** in the starter (`src/components/showcase/`, see [starter.md](starter.md)) give the plan real visuals to choose: they are patterns in the library (`terminal-hero`, `pipeline-stepper`, `status-matrix`, `before-after-slider`, `browser-frame-showcase`, `spotlight-bento`, `counter-band`, `tabbed-demo`, `ambient-light-field`, `scroll-reveal`, `magnetic-glow-button`). Planning the build copies any the site lacks into `site/src/components/showcase/`, keeping files the site already has.
+
+**No machine-made defaults.** The operator's verdict on the forge-site rebuild was that its theme and colour made it look like a typical AI website: Inter, a cool grey with one orange accent, and a dark ground with glowing blue and mint in the component demo. So:
+
+- The font catalog marks Inter, Manrope, Plus Jakarta Sans, Space Grotesk, Sora and DM Sans as `generic`, and the B2 proposer never offers them.
+- The palette catalog marks graphite, midnight and violet-pop as `generic`, offered only when nothing else is left.
+- Six new palettes say where their colours come from (`origin`), and the rationale at B2 quotes it: leader-tape, darkroom, riso-press, bone-oxblood, kiln and pine-chartreuse.
+- The atmosphere check refuses a near-black navy ground lit with neon blue, cyan or violet.
 
 **Rewrite, not patch, after an approach change.** A fix task normally keeps what is right and changes only what the findings name. When the approach changes, that keeps a plan written for the wrong approach. On the forge-site rebuild, the motion plan stayed the old game plan through two fixes. So changing the approach at the pause marks the plans written for the old one in `design/reference/stale.json` (design system, section plan, motion plan, asset plan, media prompts), and each one's next fix rewrites it from scratch. The operator can ask for the same with `forge design retry <project> <stage> --note "<why>" --fresh`.
 

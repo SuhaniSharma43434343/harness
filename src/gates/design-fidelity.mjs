@@ -28,7 +28,7 @@ function probePage({ ids, minVisible }) {
     const el = document.querySelector(`[data-section="${id}"]`);
     if (!el) continue;
     const box = el.getBoundingClientRect();
-    const media = [...el.querySelectorAll('img, video, canvas, svg, picture')].filter((m) => {
+    const media = [...el.querySelectorAll('img, video, canvas, svg, picture, [data-visual]')].filter((m) => {
       const r = m.getBoundingClientRect();
       return r.width * r.height >= minVisible;
     });
@@ -269,6 +269,10 @@ export default {
               const back = planned.visual?.layers?.back ?? '';
               if (s && /gradient|light|glow|mesh|radial|grain|texture|shader|noise/i.test(back) && !s.backImage) add('art-drift', 'serious', `Section ${planned.id} is planned with "${back.slice(0, 60)}" behind it, but renders a flat colour`, where);
               if (s && planned.visual && planned.visual.archetype !== s.archetype) add('art-drift', 'moderate', `Section ${planned.id} is planned as "${planned.visual.archetype}" but is marked ${s.archetype ? `"${s.archetype}"` : 'with no data-archetype'}`, where);
+              // The anti-wireframe rule, as built: a core section shows a visual anchor (an image, a video,
+              // a canvas, an SVG or a showcase component marked data-visual), not text alone.
+              const core = ['primary', 'supporting'].includes(pagePlan.flow) && Number.isInteger(planned.hierarchyStep) && planned.hierarchyStep !== 6;
+              if (s && core && s.media === 0 && s.height >= 240) add('text-only-section', 'serious', `Section ${planned.id} renders as text alone, with no visual anchor (no image, video, canvas, SVG or data-visual element of any size): it reads as a wireframe`, where);
             }
             const chrome = plan.chrome ?? {};
             for (const k of ['navigation', 'footer']) if (chrome[k] && probe.chrome[k] !== chrome[k].archetype) add('chrome-drift', 'moderate', `The ${k === 'navigation' ? 'header' : 'footer'} is planned as "${chrome[k].archetype}" but is marked ${probe.chrome[k] ? `"${probe.chrome[k]}"` : 'with no data-archetype'}`, where);

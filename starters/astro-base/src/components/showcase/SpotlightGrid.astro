@@ -1,0 +1,39 @@
+---
+// A bento grid whose tiles catch a spotlight that follows the pointer: the light shows on the tile under
+// the cursor and bleeds into the borders of its neighbours. Tiles are the slot's children; give a tile
+// class "span-2" (two columns) or "tall" (two rows) to vary the rhythm. Counts as the page's one card
+// or grid section.
+// Props: columns (default 3), label.
+const { columns = 3, label } = Astro.props;
+---
+<div class="spot" data-spotlight data-visual="spotlight-grid" style={`--cols:${columns}`} role={label ? 'group' : undefined} aria-label={label}>
+  <slot />
+</div>
+
+<style>
+  .spot { --x: -999px; --y: -999px; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-auto-flow: dense; gap: 0.9rem; }
+  .spot > :global(*) { position: relative; isolation: isolate; padding: 1.5rem; border-radius: var(--radius-lg, 14px); background: color-mix(in oklab, var(--surface-1, var(--color-surface)) 92%, transparent); border: 1px solid color-mix(in oklab, var(--color-fg) 9%, transparent); overflow: hidden; transition: transform var(--dur-base, 300ms) var(--ease-out, ease-out), box-shadow var(--dur-base, 300ms) var(--ease-out, ease-out); }
+  .spot > :global(*)::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: radial-gradient(420px circle at var(--x) var(--y), color-mix(in oklab, var(--color-accent) 16%, transparent), transparent 55%); opacity: 0; transition: opacity var(--dur-base, 300ms); }
+  .spot > :global(*)::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; padding: 1px; background: radial-gradient(260px circle at var(--x) var(--y), color-mix(in oklab, var(--color-accent) 70%, transparent), transparent 60%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
+  .spot:hover > :global(*)::before { opacity: 1; }
+  .spot > :global(*:hover) { transform: translateY(-3px); box-shadow: var(--elevation-2, 0 14px 40px rgba(0,0,0,.28)); }
+  .spot > :global(.span-2) { grid-column: span 2; }
+  .spot > :global(.tall) { grid-row: span 2; }
+  @media (max-width: 860px) { .spot { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .spot { grid-template-columns: 1fr; } .spot > :global(.span-2) { grid-column: auto; } .spot > :global(.tall) { grid-row: auto; } }
+  @media (prefers-reduced-motion: reduce) { .spot > :global(*) { transition: none; } .spot > :global(*:hover) { transform: none; } }
+</style>
+
+<script>
+  for (const grid of document.querySelectorAll<HTMLElement>('[data-spotlight]')) {
+    if (!matchMedia('(pointer: fine)').matches) continue;
+    const tiles = [...grid.children] as HTMLElement[];
+    grid.addEventListener('pointermove', (e) => {
+      for (const t of tiles) {
+        const r = t.getBoundingClientRect();
+        t.style.setProperty('--x', `${e.clientX - r.left}px`);
+        t.style.setProperty('--y', `${e.clientY - r.top}px`);
+      }
+    });
+  }
+</script>

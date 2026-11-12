@@ -50,6 +50,23 @@ The scaffold only uses text already in the brief, so it never invents a claim, a
 
 `src/styles/atmosphere.css` holds the atmosphere variables: `--surface-1..3`, `--surface-glass`, `--glass-blur`, `--border-subtle`, `--border-glow`, `--radius-sm|md|lg`, `--elevation-1..3`, `--light-radial`, `--grain-opacity`, `--ease-*`, `--dur-*`. The starter's values are neutral, so a site without an atmosphere looks as before. A workflow 2 project's build replaces the file with the design system's atmosphere. `global.css` adds opt-in utilities on those variables: `.surface-raised`, `.surface-sunken`, `.glass`, `.glow-border`, `.radial-light`, `.grain` and `.lift`.
 
+### Showcase components
+
+`src/components/showcase/` holds native components (no Tailwind, no React) for sections that show the product instead of describing it. Each uses the theme and atmosphere variables, works with the keyboard, keeps every word in the HTML, and turns its motion off for reduced motion. Each marks itself `data-visual`, which the design-fidelity gate counts as a visual anchor.
+
+| Component | What it shows |
+|---|---|
+| `Ambient.astro` | Light washes in the brand colours that drift slowly, a glow that follows the pointer, grain, and optional sparse particles. The first child of a section with `position: relative`. |
+| `Terminal.astro` | A terminal that types its commands and prints their output when it scrolls into view. |
+| `BrowserFrame.astro` | A browser window around a screenshot or demo, with an optional tilt that settles flat. |
+| `PipelineStepper.astro` | Steps on a rail that fills with light, approval gates as badges that light up once passed, and a detail panel (ARIA tabs, autoplay while in view). |
+| `GateMatrix.astro` | Check chips that a scanning light turns from waiting to their result, with a tally. |
+| `CompareSlider.astro` | Before and after with a draggable handle (a real range input). |
+| `SpotlightGrid.astro` | A bento grid whose tiles catch a light that follows the pointer. |
+| `StatCounter.astro` | A number that counts up on entry. |
+| `Tabs.astro` | Tabs with a sliding glowing indicator. |
+| `Interactions.astro` | Include once in the layout: `data-reveal` (fade and lift on scroll; nothing in the first screen waits), `data-magnetic`, and the edge light on `.btn-glow` (in `global.css`). |
+
 ### One route per page, so each page loads only its own CSS
 
 Before every build, `scripts/sync-content.mjs` pulls in `content/pages/` and then writes a route for each page: `src/pages/<slug>.astro` (`index.astro` for `/`). The route imports only the sections that page's frontmatter names and renders them with `src/components/SectionList.astro`. Astro gives each page the CSS of the components its route imports, so a page loads its own sections' CSS and the layout's, not every section on the site. On hearwell-v2 that took each page from 125 KB of CSS to between 17 and 47 KB (before compression).
