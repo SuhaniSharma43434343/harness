@@ -120,11 +120,14 @@ export function requireApproval(project, code, action, { actor = 'cli', ...opts 
 
 // returnToPhase: the Design Manager sends work back to an earlier phase, before quality review. `voids` lists the approvals whose subject is about to change; the operator
 // gives those again on the way back through.
-export function returnToPhase(project, to, { actor = 'design-manager', reason = '', voids = [], ...opts } = {}) {
+// reopen: the operator's explicit decision to redesign after quality review (forge design reopen).
+// Without it, work found wrong during QA is repaired, never sent back to the design stages.
+export function returnToPhase(project, to, { actor = 'design-manager', reason = '', voids = [], reopen = false, ...opts } = {}) {
   const state = loadProject(project, opts);
   const from = state.phase;
   const target = byName.get(to);
-  if (!target || target.index >= byName.get(from).index || byName.get(from).index > byName.get('INTEGRATION_TESTS').index) {
+  const afterQa = byName.get(from).index > byName.get('INTEGRATION_TESTS').index;
+  if (!target || target.index >= byName.get(from).index || (afterQa && !(reopen && actor === 'operator'))) {
     throw refuse(project, actor, `return ${from} -> ${to}`, 'Work can only go back to an earlier phase, before quality review', opts);
   }
   for (const approval of voids) {

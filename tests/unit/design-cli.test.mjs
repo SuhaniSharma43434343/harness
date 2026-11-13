@@ -48,3 +48,35 @@ test('a B2 that changes the direction marks every plan written for the old one f
   chooseDirection(p.project, 'dir-b', p.opts);
   assert.deepEqual(stale(), { stages: [] });
 });
+
+test('the operator can reopen a design stage after quality review; nobody else can send work back past it', async () => {
+  const { returnToPhase } = await import('../../src/core/project.mjs');
+  const { listTasks } = await import('../../src/core/board.mjs');
+  const { mkdirSync } = await import('node:fs');
+  const p = newProject();
+  const dir = join(p.workspace, p.project);
+  mkdirSync(join(dir, 'intake'), { recursive: true });
+  writeFileSync(join(dir, 'intake', 'brief.json'), readFileSync(new URL('../../samples/briefs/business.json', import.meta.url), 'utf8'));
+  const state = JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8'));
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ ...state, phase: 'QUALITY_REVIEW' }));
+  for (const code of ['B1', 'B2', 'B3']) ledger.append(p.project, { actor: 'operator', type: 'approval', data: { approval: code, phase: 'X' } }, p.opts);
+  assert.throws(() => returnToPhase(p.project, 'APPROACH_SELECTION', { actor: 'design-manager', reopen: true, ...p.opts }), /before quality review/, 'only the operator reopens');
+  const root = mkdtempSync(join(tmpdir(), 'forge-root-'));
+  writeFileSync(join(root, 'forge.config.json'), JSON.stringify({ workspaceDir: p.workspace }));
+  const [log, err] = [console.log, console.error];
+  const said = [];
+  console.log = (m) => said.push(m);
+  console.error = (m) => said.push(m);
+  try {
+    assert.equal(await cmdDesign(root, ['reopen', p.project, 'direction', '--note', 'The operator wants a new look']), 0);
+  } finally {
+    console.log = log;
+    console.error = err;
+  }
+  assert.match(said.join('\n'), /Reopened direction for demo from QUALITY_REVIEW: fix attempt 1; voided B2, B3, B6, B7/);
+  assert.equal(JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8')).phase, 'APPROACH_SELECTION');
+  const events = ledger.read(p.project, p.opts);
+  assert.deepEqual(events.filter((e) => e.data?.event === 'approval_voided').map((e) => e.data.approval), ['B2', 'B3']);
+  assert.ok(events.some((e) => e.data?.event === 'design_reopened' && e.data.from === 'QUALITY_REVIEW'));
+  assert.ok(listTasks(p.project, p.opts).some((t) => t.id === 'direction-fix-1'));
+});
