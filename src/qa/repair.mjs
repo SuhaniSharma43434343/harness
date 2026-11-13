@@ -1,7 +1,7 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PermissionDenied } from '../core/errors.mjs';
-import { addTask } from '../core/board.mjs';
+import { addTask, listTasks } from '../core/board.mjs';
 import * as ledger from '../core/ledger.mjs';
 import { advancePhase, loadProject, repairCap } from '../core/project.mjs';
 import { runTask, shellVerifier } from '../core/runner.mjs';
@@ -145,7 +145,14 @@ export async function runRepairLoop(project, opts = {}) {
     if (loadProject(project, rest).repairLoops >= repairCap(rest)) return escalate(project, report, rest, results);
     advancePhase(project, 'REPAIR', { actor: 'qa-verifier', ...rest });
     loops = loadProject(project, rest).repairLoops;
-    for (const task of repairTasks(project, report, loops, rest)) {
+    // After a reopened design resets the round count, an earlier round's id may already be on the
+    // board: the new task takes the next free suffix.
+    const taken = new Set(listTasks(project, rest).map((t) => t.id));
+    for (const planned of repairTasks(project, report, loops, rest)) {
+      let id = planned.id;
+      for (let n = 2; taken.has(id); n++) id = `${planned.id}-r${n}`;
+      taken.add(id);
+      const task = { ...planned, id, ...(planned.idempotency_key ? { idempotency_key: planned.idempotency_key.replace(planned.id, id) } : {}) };
       addTask(project, task, rest);
       const result = await runTask(project, task.id, { ...rest, worker, verifier: verifier ?? gateVerifier(project, { ...rest, gateOptions }), actor: 'qa-verifier' });
       report.defects = report.defects.map((d) => (task.acceptance.some((a) => a.startsWith(`${d.id} `)) ? { ...d, fixTasks: [...new Set([...(d.fixTasks ?? []), task.id])] } : d));
