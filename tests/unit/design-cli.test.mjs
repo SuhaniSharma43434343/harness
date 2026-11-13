@@ -66,7 +66,7 @@ test('the operator can reopen a design stage after quality review; nobody else c
   mkdirSync(join(dir, 'intake'), { recursive: true });
   writeFileSync(join(dir, 'intake', 'brief.json'), readFileSync(new URL('../../samples/briefs/business.json', import.meta.url), 'utf8'));
   const state = JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8'));
-  writeFileSync(join(dir, 'project.json'), JSON.stringify({ ...state, phase: 'QUALITY_REVIEW' }));
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ ...state, phase: 'QUALITY_REVIEW', repairLoops: 3 }));
   for (const code of ['B1', 'B2', 'B3']) ledger.append(p.project, { actor: 'operator', type: 'approval', data: { approval: code, phase: 'X' } }, p.opts);
   assert.throws(() => returnToPhase(p.project, 'APPROACH_SELECTION', { actor: 'design-manager', reopen: true, ...p.opts }), /before quality review/, 'only the operator reopens');
   const root = mkdtempSync(join(tmpdir(), 'forge-root-'));
@@ -87,6 +87,8 @@ test('the operator can reopen a design stage after quality review; nobody else c
   assert.deepEqual(events.filter((e) => e.data?.event === 'approval_voided').map((e) => e.data.approval), ['B2', 'B3']);
   assert.ok(events.some((e) => e.data?.event === 'design_reopened' && e.data.from === 'QUALITY_REVIEW'));
   assert.ok(listTasks(p.project, p.opts).some((t) => t.id === 'direction-fix-1'));
+  assert.equal(JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8')).repairLoops, 0, 'a reopened design gets a fresh repair budget');
+  assert.ok(events.some((e) => e.data?.event === 'repair_loops_reset' && e.data.was === 3));
 });
 
 test('the review and the page builder refuse placeholder tiles, empty magnifiers and clipped labels', async () => {

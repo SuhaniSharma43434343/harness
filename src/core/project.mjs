@@ -135,6 +135,12 @@ export function returnToPhase(project, to, { actor = 'design-manager', reason = 
   }
   state.phase = to;
   ledger.append(project, { actor, type: 'phase_transition', data: { from, to, returned: true, reason } }, opts);
+  // A reopened design is a new design: its QA starts with a fresh repair budget. Otherwise the rounds
+  // spent on the old design leave the new one with no repair loop and no visual review at all.
+  if (reopen && afterQa && state.repairLoops) {
+    ledger.append(project, { actor, type: 'note', data: { event: 'repair_loops_reset', was: state.repairLoops, reason } }, opts);
+    state.repairLoops = 0;
+  }
   return saveProject(state, opts);
 }
 
