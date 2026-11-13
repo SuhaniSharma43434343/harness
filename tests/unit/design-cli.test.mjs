@@ -88,3 +88,9 @@ test('the operator can reopen a design stage after quality review; nobody else c
   assert.ok(events.some((e) => e.data?.event === 'design_reopened' && e.data.from === 'QUALITY_REVIEW'));
   assert.ok(listTasks(p.project, p.opts).some((t) => t.id === 'direction-fix-1'));
 });
+
+test('the review and the page builder refuse placeholder tiles, empty magnifiers and clipped labels', async () => {
+  const { SLOP_REVIEW } = await import('../../src/core/planner.mjs');
+  assert.match(readFileSync(new URL('../../src/core/planner.mjs', import.meta.url), 'utf8'), /Never ship placeholder tiles: every tile, frame or chip shows real content/);
+  assert.match(SLOP_REVIEW.join('\n'), /number-only or grey placeholder tiles, a loupe or lens that magnifies nothing, a label clipped by a round mask/);
+});
