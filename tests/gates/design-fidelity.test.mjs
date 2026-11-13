@@ -253,3 +253,11 @@ test('workflow 2: a core section built as text alone is a wireframe; a showcase 
   // A workflow 1 project is not held to it.
   assert.ok(!(await fidelity(project(GOOD))).findings.some((f) => f.id === 'text-only-section'));
 });
+
+test('a ruled list (one hairline per row) is not a card grid; boxed tiles are', { skip }, async () => {
+  const rows = (style) => Array.from({ length: 4 }, (_, i) => `<div style="height:90px;${style}">Row ${i}</div>`).join('');
+  const ruled = await fidelity(project(GOOD.replace('<p>Words</p>', `<p>Words</p><div>${rows('border-top:1px solid #ccc')}</div>`)));
+  const boxed = await fidelity(project(GOOD.replace('<p>Words</p>', `<p>Words</p><div>${rows('border:1px solid #ccc;border-radius:8px')}</div>`)));
+  assert.equal(ruled.metrics.cardShare, 0, 'a ruled list is not a card grid');
+  assert.equal(boxed.metrics.cardShare, 0.5, 'boxed tiles are a card grid (one of two sections)');
+});

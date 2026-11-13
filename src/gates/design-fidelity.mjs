@@ -45,7 +45,10 @@ function probePage({ ids, minVisible }) {
       });
       const boxed = same.filter((k) => {
         const st = getComputedStyle(k);
-        return parseFloat(st.borderTopWidth) > 0 || parseFloat(st.borderRadius) > 0 || st.boxShadow !== 'none';
+        // A card is boxed: borders on three or more sides, a radius or a shadow. A single hairline above or
+        // below (a ruled list or FAQ) is a separator, not a card.
+        const sides = ['Top', 'Right', 'Bottom', 'Left'].filter((s) => parseFloat(st[`border${s}Width`]) > 0).length;
+        return sides >= 3 || parseFloat(st.borderRadius) > 0 || st.boxShadow !== 'none';
       });
       if (same.length >= 3 && boxed.length >= 3) cards = Math.max(cards, same.length);
     }
