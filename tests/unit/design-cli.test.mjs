@@ -25,6 +25,14 @@ test('a fresh retry of a stage the project has not reached yet is queued as a re
     console.error = err;
   }
   assert.deepEqual(JSON.parse(readFileSync(join(p.workspace, p.project, 'design', 'reference', 'stale.json'), 'utf8')).stages, ['design-system', 'section-plan']);
+  // The queued note is a problem of the stage's check until the rewrite takes the stale mark.
+  const { CHECKS, queuedRewrite } = await import('../../src/design/spec.mjs');
+  const dir = join(p.workspace, p.project);
+  assert.deepEqual(queuedRewrite(dir, 'section-plan'), ['The operator queued a rewrite of this stage: Every section needs a visual']);
+  assert.ok(CHECKS['section-plan'](dir).includes('The operator queued a rewrite of this stage: Every section needs a visual'));
+  const stale = JSON.parse(readFileSync(join(dir, 'design', 'reference', 'stale.json'), 'utf8'));
+  writeFileSync(join(dir, 'design', 'reference', 'stale.json'), JSON.stringify({ ...stale, stages: ['design-system'] }));
+  assert.deepEqual(queuedRewrite(dir, 'section-plan'), [], 'taken by the rewrite');
   const queued = ledger.read(p.project, p.opts).filter((e) => e.data?.event === 'design_rewrite_queued');
   assert.deepEqual(queued.map((e) => [e.data.stage, e.data.message]), [['design-system', 'New B2 fonts'], ['section-plan', 'Every section needs a visual']]);
 });

@@ -825,6 +825,19 @@ export const CHECKS = {
   },
 };
 
+// An operator-queued rewrite (forge design retry <stage> --fresh, for a stage the project has not
+// reached) is a problem in its own right: a stage whose file passes every check would otherwise never
+// be rewritten. The operator's note is the problem text, so the fix carries it. It lasts while the
+// stage is still marked stale; the fix that takes the stale mark (a rewrite) clears it.
+export function queuedRewrite(dir, stageId) {
+  const file = join(dir, 'design', 'reference', 'stale.json');
+  if (!existsSync(file)) return [];
+  const s = JSON.parse(readFileSync(file, 'utf8'));
+  const note = s.queued?.[stageId];
+  return note && (s.stages ?? []).includes(stageId) ? [`The operator queued a rewrite of this stage: ${note}`] : [];
+}
+for (const [id, fn] of Object.entries(CHECKS)) CHECKS[id] = (dir, ...rest) => [...fn(dir, ...rest), ...queuedRewrite(dir, id)];
+
 // Stage order: where each stage's work is done, and the task that does it.
 export const STAGES = [
   { id: 'research', phase: 'RESEARCH', task: 'research', agent: 'research-strategy', owns: ['research/**'], label: 'Research and positioning' },

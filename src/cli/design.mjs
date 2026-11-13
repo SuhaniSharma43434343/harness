@@ -149,9 +149,9 @@ export async function cmdDesign(root, args) {
       const file = join(workspace, project, 'design', 'reference', 'stale.json');
       const stale = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { stages: [] };
       mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, `${JSON.stringify({ ...stale, stages: [...new Set([...stale.stages, stage])] }, null, 2)}\n`);
+      writeFileSync(file, `${JSON.stringify({ ...stale, stages: [...new Set([...stale.stages, stage])], queued: { ...stale.queued, [stage]: note } }, null, 2)}\n`);
       ledger.append(project, { actor: 'operator', type: 'note', data: { event: 'design_rewrite_queued', stage, message: note } }, { workspace });
-      console.log(`Queued a rewrite of ${stage} for ${project}: when the workflow reaches ${def.phase} and the stage needs a fix, it is rewritten from scratch.`);
+      console.log(`Queued a rewrite of ${stage} for ${project}: when the workflow reaches ${def.phase}, it is rewritten from scratch with this note.`);
       return 0;
     }
     const out = retryStage(project, stage, { note, fresh: args.includes('--fresh'), workspace });
