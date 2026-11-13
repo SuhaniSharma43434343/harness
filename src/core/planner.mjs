@@ -11,6 +11,7 @@ import { STUB_MARK } from '../qa/visual.mjs';
 import app03 from '../approaches/app03.mjs';
 import { scaffoldSite } from '../site/scaffold.mjs';
 import { atmosphereCss } from '../site/atmosphere.mjs';
+import { registerChosenFonts } from '../site/font-register.mjs';
 
 // The planner: writes the task contracts a phase needs onto the board, from the brief and the
 // design specification. These contracts are the whole design workflow: research and positioning,
@@ -530,6 +531,7 @@ const PLANS = {
     placeMedia(dir, brief);
     writeAtmosphere(dir);
     syncShowcase(dir);
+    if (workflowVersion(dir) >= 2) registerChosenFonts(dir);
     const direction = readJson(join(dir, FILES.direction));
     const approaches = [direction.primaryApproach, ...direction.combination.map((c) => c.approach)];
     copyReference(dir, direction.primaryApproach);
