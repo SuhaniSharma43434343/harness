@@ -7,6 +7,7 @@ import * as ledger from './ledger.mjs';
 import { loadProject } from './project.mjs';
 import { ROOT, assertProjectExists, writeJsonAtomic } from './workspace.mjs';
 import { FILES, readiness, sectionUse, stageById, WORKFLOW_VERSION, workflowVersion } from '../design/spec.mjs';
+import { VISUAL_FILES, writeVisualReference } from '../design/visual.mjs';
 import { STUB_MARK } from '../qa/visual.mjs';
 import app03 from '../approaches/app03.mjs';
 import { scaffoldSite } from '../site/scaffold.mjs';
@@ -93,6 +94,9 @@ export function businessAcceptance(brief, stage) {
 }
 
 // What the operator chose in the media step (brief.media): a 3D object and a video, each with its place.
+// The scroll video engine's config id for a scroll-scrubbed video (design/scroll-video/<id>.json).
+const scrollConfigId = (v) => (v.config ? v.config.replace(/^.*\//, '').replace(/\.json$/, '') : v.id);
+
 // Returned per stage so the plan, the asset list and the build all use the same files.
 export function mediaAcceptance(brief, stage) {
   const t = brief.media?.threeD;
@@ -108,15 +112,18 @@ export function mediaAcceptance(brief, stage) {
     if (mid) lines.push(`Plan exactly one section, ${t.position}, that features the 3D object. Its assets list contains "${mid}", its pattern is one the approach allows, and its purpose says what the object does for the business (a reason to linger, not decoration). It is never in the home hero, and the main action stays visible beside or after it. Mobile shows the poster image instead of the live scene when the phone is weak`);
     if (vid && v.role === 'hero-loop') lines.push(`The home hero (the first section) uses the video "${vid}" as a silent looping background behind a dark scrim. Put "${vid}" in that section's assets and say where the scrim sits and how the headline and the main button stay at 4.5:1 contrast`);
     if (vid && v.role === 'story-clip') lines.push(`Plan one section on ${v.page}, after the first section, that plays the clip "${vid}" when the visitor taps it (${v.section}). Put "${vid}" in its assets. It never sits in the hero and never autoplays with sound`);
+    if (vid && v.role === 'scroll-scrub') lines.push(`Plan one section on ${v.page ?? '/'}, after the first section, where the video "${vid}" is scrubbed by scroll: the scroll video engine (APP-02 ScrollVideo, config "${scrollConfigId(v)}") pins it while its scenes play, and shows the poster and every scene stacked on a phone with reduced motion or a slow connection. Put "${vid}" in its assets, give it media "video", and describe its scenes in the composition. It is one accent inside the chosen approach, not a change of approach`);
   }
   if (stage === 'asset-plan') {
     if (mid) lines.push(`Include the asset "${mid}": kind "3d", source "licensed", file "${t.file}", licence "${t.licence}", alt text describing the object, and a second asset note for its poster ${t.poster ?? '(drawn from the model)'}`);
     if (vid) lines.push(`Include the asset "${vid}": kind "video", source "${v.source === 'Supplied by the client' ? 'client' : 'licensed'}", file "${v.mp4}" (with the WebM "${v.webm}" and the poster "${v.poster}"), licence "${v.licence}"`);
   }
+  if (stage === 'review' && vid && v.role === 'scroll-scrub') lines.push(`The scroll video section (asset "${vid}") is the operator's chosen accent, like a 3D accent: the scroll video engine pins it with CSS while its scenes play. That pinning is not a technique borrowed from APP-02 and is not a finding against the approach`);
   if (stage === 'copy' && mid) lines.push(`The 3D section's copy invites the visitor to turn the object ("${t.title}"). Do not claim anything about the real product it resembles`);
   if (stage === 'build') {
     if (mid) lines.push(`3D: use the Scene3D section the harness copied to site/src/sections/APP-03/Scene3D.astro with model="/${t.file}" and poster="/${t.poster ?? 'models/poster.png'}". It lazy-loads after the page has painted, shows the poster for reduced motion, a weak device, slow network, no WebGL or a load failure, and works with keyboard. Give its outer element data-asset="${mid}". The files are already in site/public/`);
-    if (vid) lines.push(`Video: write a poster-first block for "${vid}": <video muted loop playsinline preload="none" poster="/${v.poster}"> with a WebM source (/${v.webm}) then an MP4 source (/${v.mp4}); the poster is the first paint, the video loads only after the page has loaded and when it is near the viewport, and it stays on the poster for prefers-reduced-motion, Save-Data and slow networks. A visible pause button. ${v.role === 'hero-loop' ? 'It sits behind a dark gradient scrim so the headline and button keep 4.5:1 contrast' : v.sound ? 'It plays on tap with controls; the sound plays only after the tap, never on its own, and a visible mute button is shown' : 'It plays on tap with controls and the sound off'}. Give the element data-asset="${vid}". The files are already in site/public/`);
+    if (vid && v.role === 'scroll-scrub') lines.push(`Scroll video: in the section whose assets list "${vid}", render the engine the harness copied, <ScrollVideo config="${scrollConfigId(v)}" /> from site/src/sections/APP-02/ScrollVideo.astro, inside the section's own markup, and give that section data-asset="${vid}". Never edit the engine files (site/src/sections/APP-02/ScrollVideo.astro, site/src/lib/app02/scroll-video*); its scenes come from design/scroll-video/${scrollConfigId(v)}.json`);
+    else if (vid) lines.push(`Video: write a poster-first block for "${vid}": <video muted loop playsinline preload="none" poster="/${v.poster}"> with a WebM source (/${v.webm}) then an MP4 source (/${v.mp4}); the poster is the first paint, the video loads only after the page has loaded and when it is near the viewport, and it stays on the poster for prefers-reduced-motion, Save-Data and slow networks. A visible pause button. ${v.role === 'hero-loop' ? 'It sits behind a dark gradient scrim so the headline and button keep 4.5:1 contrast' : v.sound ? 'It plays on tap with controls; the sound plays only after the tap, never on its own, and a visible mute button is shown' : 'It plays on tap with controls and the sound off'}. Give the element data-asset="${vid}". The files are already in site/public/`);
   }
   return lines;
 }
@@ -175,9 +182,47 @@ const VISUAL_FIRST = {
 
 // Workflow 2, the anti-slop gate: the Design Manager reads the plan, the copy and the media together
 // before anything is built, against the Avoiding AI Slop checklist, and answers the five litmus questions.
+// Workflow 3: the visual direction every later stage reads. Each line names its file, so a project
+// planned before workflow 3 (no such file) is not asked for it.
+const V3 = [VISUAL_FILES.moodboard, VISUAL_FILES.findings, VISUAL_FILES.brandIdentity, VISUAL_FILES.styleRanking];
+const V3_LINES = {
+  direction: [
+    'Where design/moodboard.json and design/brand-identity.json exist, the direction is built on them: the concept carries the moodboard\'s concept and the brand\'s emotional hook, and artDirection uses the findings the moodboard cites (design/reference/findings.json) for the hero, navigation and footer. Say which finding ids informed each in its description',
+  ],
+  'design-system': [
+    'No empty bands: section padding and the largest spacing step stay at 128px or under (about 64px on a phone), so every screen has something in it',
+    'Where design/brand-identity.json exists, set "style" to its style ({"primary", "secondary"}, "application": where each is used) and make the atmosphere build that style: design/reference/style-ranking.json lists each style\'s "requires" (radius.md range, elevation kind of elevation.mid, glass blur, texture, gradient kind), and the check holds the atmosphere to them',
+  ],
+  'section-plan': [
+    'Where design/moodboard.json exists, follow its layout rhythm and story arc, and use the findings it cites (design/reference/findings.json) as the source of each section\'s composition, naming the finding id in the composition where one applies. A finding is a pattern to rebuild for this brand, never a page to copy',
+  ],
+  'motion-plan': [
+    'Where design/storyboard.json exists, each motion serves a frame\'s motionBeat: define the motions the storyboard\'s beats need, and no motion the storyboard does not call for',
+  ],
+  'asset-plan': [
+    'For every storyboard frame with a "film", list its asset: id "video-<section id>", kind "video", source "generated", file "video/<section id>.mp4", the licence "AI-generated (the video provider\'s licence)" and alt text describing the film. The harness generates the file before the asset files are checked; put the id in that section\'s assets',
+    'Where design/storyboard.json exists, each asset shows what its frame\'s mediaBrief says, in the frame\'s media (photo, video, 3D, Spline, shader, SVG, illustration). A video or 3D asset only where the frame and the media step allow it',
+  ],
+  copy: [
+    'At most one eyebrow (a small label over a headline) on a page, and none is better: the headline speaks for itself. Never number sections or items (01, 02) unless they are real ordered steps',
+    'Where design/brand-identity.json exists, write in its voice: its tone, its doSay phrases where they fit, and none of its neverSay phrases',
+  ],
+  'media-prompts': [
+    'Where design/storyboard.json exists, each prompt starts from its frame\'s mediaBrief and scene, and the styleLock follows design/moodboard.json imagery and the brand identity\'s style',
+  ],
+  build: [
+    'Where design/scroll-video/<section id>.json exists for a section, that section is a scroll film: render <ScrollVideo config="<section id>" /> from site/src/sections/APP-02/ScrollVideo.astro full width as the section\'s visual, with at most a short heading and line above it and the call to action below. Use the engine as it ships: never move, wrap or restyle its parts with scripts, and never edit its files. The scene titles come from the config',
+    'Where design/storyboard.json exists, build each section as its frame says: the scene the visitor sees, the focal point, the media (a real photo or video file, a 3D or Spline scene only where the frame names it, an authored SVG or shader) and the motion beat, and hand over to the next section as transitionToNext says',
+    'No machine-made tells: no index numbers (01, 02, 01 / 05) on anything that is not a real ordered sequence of steps, at most one small upper-case label over a heading on a page, and no empty bands: a section is as tall as its content plus the design system\'s spacing. The design-fidelity gate counts all three',
+    'Scroll reveals never leave content faded: an element reaches full opacity within about a third of a screen of scrolling, whatever its height (CSS view timelines use cover ranges in vh, never entry percentages of a tall element), and a fast scroll or no JavaScript shows everything',
+    'Where design/brand-identity.json exists, the surfaces carry its style through the atmosphere variables (the design system\'s "style"), and the page is never a plain grid of boxes. Use the howToBuild notes of the findings the plan cites (design/reference/findings.json). Never copy code, images, text or logos from a reference site, and never load a reference site\'s files',
+  ],
+};
+const withV3 = (stage, task) => (V3_LINES[stage] ? { ...task, inputs: [...task.inputs, ...V3, ...(['motion-plan', 'asset-plan', 'media-prompts', 'build'].includes(stage) ? [VISUAL_FILES.storyboard] : [])], acceptance: [...task.acceptance, ...V3_LINES[stage]] } : task);
+
 export const SLOP_REVIEW = [
   'Judge the plan, the copy (content/copy.json), the media prompts (design/media-prompts.json) and the media check (design/media-review.json) together, as one site, before any of it is built',
-  'Each of these is a blocking finding against the stage that owns it: everything is a card; the same three-card section; repeated rounded rectangles; purple gradients; random floating orbs or decorative 3D; typography without personality; generic centred headings; cramped sections with no room to breathe; the same layout repeated across neighbouring sections; the same hero structure every project has (headline left with a photo right, or centred over a photo); random AI graphics; stock images with no visual concept; animation with no purpose; the same three-layer text stack in every section; generic headlines with no marketing voice; a hero with no memorable focal point or hook; no user flow between sections and pages; rounded corners, shadows and glass used everywhere; harsh brutalist boxes, three flat colours with no depth, light or texture, and crude 90s forms; more decoration than intention; a mobile layout that is only the desktop stacked; a core section of text alone, with no visual anchor (a wireframe); a flat black or grey void behind a section; a grid of number-only or grey placeholder tiles, a loupe or lens that magnifies nothing, a label clipped by a round mask',
+  'Each of these is a blocking finding against the stage that owns it: index numbers (01, 02, 03) on things that are not ordered steps; a small upper-case eyebrow label over every heading; everything is a card; the same three-card section; repeated rounded rectangles; purple gradients; random floating orbs or decorative 3D; typography without personality; generic centred headings; cramped sections with no room to breathe; the same layout repeated across neighbouring sections; the same hero structure every project has (headline left with a photo right, or centred over a photo); random AI graphics; stock images with no visual concept; animation with no purpose; the same three-layer text stack in every section; generic headlines with no marketing voice; a hero with no memorable focal point or hook; no user flow between sections and pages; rounded corners, shadows and glass used everywhere; harsh brutalist boxes, three flat colours with no depth, light or texture, and crude 90s forms; more decoration than intention; a mobile layout that is only the desktop stacked; a core section of text alone, with no visual anchor (a wireframe); a flat black or grey void behind a section; a grid of number-only or grey placeholder tiles, a loupe or lens that magnifies nothing, a label clipped by a round mask',
   'Demand, and send back when missing: distinct section compositions; strong visual hierarchy; brand-specific storytelling; intentional negative space; premium imagery with a treatment; creative navigation and footer; meaningful interaction; one consistent art direction (design/direction.json artDirection and design/design-system.json atmosphere) carried into every section\'s "visual"',
   'Answer the six litmus questions in "litmus", each "yes" or "no" with a note: couldBeAnyCompany (could this site belong to any company?), worksWithoutDecoration (with the effects switched off, by reduced motion or no WebGL, do the structure and hierarchy still stand? This does not ask for a site without effects), artDirected (do depth, light, imagery and motion all come from one concept?), everySectionHasAReason (does every section have a clear reason to exist in the six-step hierarchy?), claimsRealAndSourced (are all claims real and sourced?), rhythmAndPointOfView (does the page have rhythm, hierarchy and a memorable point of view?). Any failing answer (yes to the first, no to the others) means verdict "changes", with a blocking finding naming the stage and the exact change',
 ];
@@ -204,6 +249,58 @@ const MEDIA_STAGES = {
       'Open every photo and video file the asset plan uses (source "client" or "licensed", under assets/public/) with the Read tool and look at it. For a video, open its poster image or a frame extracted from it (an image beside it, or one you extract with ffmpeg into assets/public/), never the video file itself',
       'design/media-review.json has one item per file: the asset id, "inspected" (the image you opened, relative to the project folder), "verdict" pass or reject, and the "issues"',
       'Reject AI artefacts (warped hands, melted text, extra limbs), uncanny or plastic people, blurred or low-resolution files, images that are off the B2 palette and mood, and stock pictures that would pass as the client\'s own work. Say exactly what is wrong; a rejected file sends the asset plan back',
+      'The client\'s own photographs (source "client") are judged as real event photos: the photography carries the colour, so off-palette light, a phone flash, staff at work, or a third-party brand that the client notes allow are issues you list with verdict pass, not reasons to reject. Reject a client photo only for what the brief or client notes forbid (names, logos or people they rule out), a false alt text, or a file too small for its planned crop. Judge the same kind of fault the same way in every file',
+    ],
+  }),
+};
+
+// Workflow 3 stage contracts: the reference findings and moodboard, the brand identity, the storyboard.
+const VISUAL_STAGES = {
+  moodboard: (brief) => ({
+    budget: { minutes: 30, retries: 1 },
+    depends_on: ['research'],
+    inputs: ['intake/brief.json', 'intake/material/**', 'research/positioning.json', 'research/crux.json', 'research/summary.md', VISUAL_FILES.librarySelection, CRAFT, SCHEMA],
+    owns_files: [VISUAL_FILES.findings, VISUAL_FILES.moodboard],
+    must_not_touch: ['intake/**', 'research/**', 'site/**', 'content/**', 'design/direction.json', 'design/design-system.json', 'design/section-plan.json'],
+    acceptance: [
+      `${VISUAL_FILES.librarySelection} lists the reference libraries picked for ${brief.client.name}'s brief, why each was picked, and the categories this brief needs. Study those libraries, and only those, plus the references and competitors in research/positioning.json (library "positioning")`,
+      'Use WebFetch to open each library, and WebSearch to find the pages in it that fit this brief: its industry, its audience, its tone and its approach, not the most popular page. A library that showcases other sites can lead you to one: then "url" is that site and "via" the library page that led there',
+      `${VISUAL_FILES.findings} has at least 8 findings, at least one from every picked library (or a "limits" row saying why not), and at least one in every needed category (or a "limits" row). Each: id, library, url (the exact page), category, title, observed (only what you saw on that page; a page that did not load is a limit, never described from memory), howToBuild (how to build it in this site: Astro and CSS, the approach's libraries; a React component is a pattern to rebuild, not a package) and appliesTo`,
+      'Never copy code, images, text or logos from a reference. The harness takes a screenshot of each finding for internal evidence; nothing from these sites ships in the site',
+      `${VISUAL_FILES.moodboard}: the concept, palette, typography, imagery, motion and layout rhythm, each a full sentence for this brand; at least 5 references (finding id and what to use from it); at least 2 anti-references (what this site must not look like, including the brief's avoid list: ${(brief.brand?.avoid ?? []).join(', ') || 'none given'}); and a story arc of at least 3 beats from arrival to action, using only facts in research/crux.json`,
+      'Reject the stock AI-site look on sight: purple or navy-and-neon gradients, floating orbs, every section a card grid, generic glass panels. If a library\'s page shows it, it is an anti-reference',
+      shape('referenceFindings'),
+      shape('moodboard'),
+    ],
+  }),
+
+  'brand-identity': (brief) => ({
+    budget: { minutes: 15, retries: 1 },
+    inputs: ['intake/brief.json', 'intake/material/**', 'research/positioning.json', 'research/crux.json', 'research/summary.md', VISUAL_FILES.moodboard, VISUAL_FILES.findings, VISUAL_FILES.styleRanking, SCHEMA],
+    owns_files: [VISUAL_FILES.brandIdentity],
+    must_not_touch: ['intake/**', 'research/**', 'site/**', 'content/**', 'design/direction.json', VISUAL_FILES.moodboard, VISUAL_FILES.findings],
+    acceptance: [
+      `Write ${VISUAL_FILES.brandIdentity} for ${brief.client.name}: at least 3 personality traits, the voice (its tone, phrases it may say, and at least 3 it must never say), the emotional hook, the colour strategy and the type personality, each specific to this brand and grounded in research/crux.json and the moodboard`,
+      `Choose the visual style from the 20 in ${VISUAL_FILES.styleRanking}, ranked for this brief: "style.primary" (and at most one "secondary") with "why". Choose from the top six unless something about this brand makes another right, and then say what, in at least 15 words. Never choose a style whose "avoid" list meets this brief`,
+      'The style is executable: the design system must build its "requires" (radius, elevation, glass, texture, gradients), so choose one the brand can carry on every page, not an effect',
+      ...(brief.brand?.tone?.length ? [`The brief's tone: ${brief.brand.tone.join(', ')}. The brief says to avoid: ${(brief.brand.avoid ?? []).join(', ') || 'nothing named'}`] : []),
+      shape('brandIdentity'),
+    ],
+  }),
+
+  storyboard: () => ({
+    budget: { minutes: 20, retries: 1 },
+    depends_on: ['section-plan'],
+    inputs: [...SPEC_INPUTS, 'design/direction.json', 'design/direction.md', 'design/design-system.json', 'design/section-plan.json', ...V3, CRAFT],
+    owns_files: [VISUAL_FILES.storyboard],
+    must_not_touch: ['design/section-plan.json', 'design/direction.json', 'design/design-system.json', 'site/**', 'content/**'],
+    acceptance: [
+      `${VISUAL_FILES.storyboard} has one frame for every section in design/section-plan.json, page by page, in plan order: what the visitor sees ("scene"), the focal point, the media that shows it, a "mediaBrief" (what the photo, video, 3D scene or authored visual shows, as a seed for its prompt or build), the motion beat, and how it hands over to the next frame`,
+      'The frame\'s media matches the section\'s media in the plan: photo, video, an authored visual (svg, illustration, shader, 3d or spline) for "custom-authored", "tool" for an x-factor tool, "type" for a section of text. A 3D or Spline frame only with a 3D approach or the 3D object the operator chose; a shader frame only with APP-05 or APP-07',
+      'Tell one story across the frames, following the moodboard\'s story arc: no two neighbouring frames show the same scene, and each frame earns its place',
+      'At least half of the frames cite the finding ids (design/reference/findings.json) they learn from, in "references"',
+      'A frame whose media is "video" and that has no client video gets a "film": 3 to 6 beats of ONE continuous take, each beat 1.5 to 3 s (durationS), with "action" (what visibly happens, the camera move and the light, in a full sentence), "title" (the scene title shown over the film) and "line" (one short line under it). The harness generates the film with a video model and the scroll video engine plays it as the visitor scrolls. Show food, hands, places and objects; never a real person\'s face, a logo, or anything that pretends to be footage of the client\'s own event',
+      shape('storyboard'),
     ],
   }),
 };
@@ -364,7 +461,7 @@ const FRESH = 'Rewrite this file from scratch for the current design/direction.j
 export function specTask(project, stageId, brief, { fix, problems = [], fresh = false } = {}) {
   const stage = stageById(stageId);
   const id = fix ? `${stage.task}-fix-${fix}` : stage.task;
-  const t = (STAGE_TASKS[stageId] ?? MEDIA_STAGES[stageId])(brief);
+  const t = withV3(stageId, (STAGE_TASKS[stageId] ?? MEDIA_STAGES[stageId] ?? VISUAL_STAGES[stageId])(brief));
   return {
     ...base(project, id),
     id,
@@ -434,6 +531,18 @@ function placeMedia(dir, brief) {
   }
   const v = brief.media?.video;
   if (v?.decision === 'chosen') for (const f of [v.mp4, v.webm, v.poster]) copyTree(f);
+  // A scroll-scrubbed video uses the scroll video engine as an accent, whatever the approach: only the
+  // engine's files are copied (no GSAP or Lenis), and a file the site already has is kept.
+  const films = existsSync(join(dir, 'design', 'scroll-video')) && readdirSync(join(dir, 'design', 'scroll-video')).some((f) => /^[a-z0-9-]+\.json$/.test(f) && !f.endsWith('.report.json'));
+  if ((v?.decision === 'chosen' && v.role === 'scroll-scrub') || films) {
+    const from = join(ROOT, 'skills', 'app02', 'recipes');
+    for (const [src, dest] of [['sections/ScrollVideo.astro', 'src/sections/APP-02/ScrollVideo.astro'], ['lib/scroll-video.js', 'src/lib/app02/scroll-video.js'], ['lib/scroll-video-core.js', 'src/lib/app02/scroll-video-core.js'], ['lib/scroll-video.css', 'src/lib/app02/scroll-video.css']]) {
+      const target = join(siteDir, dest);
+      if (existsSync(target)) continue;
+      mkdirSync(dirname(target), { recursive: true });
+      cpSync(join(from, src), target);
+    }
+  }
 }
 
 const stageTask = (stage) => (project, brief) => [specTask(project, stage, brief)];
@@ -463,23 +572,33 @@ const assetRegister = (project) => (
     }
 );
 
+// The workflow a phase is planned under: a project whose research is not planned yet takes the current one.
+const plannedVersion = (dir) => (existsSync(join(dir, FILES.workflow)) ? workflowVersion(dir) : WORKFLOW_VERSION);
+
 const PLANS = {
-  RESEARCH: stageTask('research'),
+  // Workflow 3: the Moodboard Specialist studies the picked reference libraries once research is done.
+  RESEARCH: (project, brief, { dir }) => [specTask(project, 'research', brief), ...(plannedVersion(dir) >= 3 ? [specTask(project, 'moodboard', brief)] : [])],
   // Workflow 2: the direction waits for the operator's approach choice, and is held to it.
+  // Workflow 3: the Brand Designer works while the operator chooses the approach; the direction waits for both.
   APPROACH_SELECTION: (project, brief, { dir }) => {
     if (workflowVersion(dir) < 2) return [specTask(project, 'direction', brief)];
+    const brand = workflowVersion(dir) >= 3 ? [specTask(project, 'brand-identity', brief)] : [];
     const choice = existsSync(join(dir, FILES.approachChoice)) ? readJson(join(dir, FILES.approachChoice)) : null;
-    if (!choice) return [];
+    if (!choice) return brand;
     const t = specTask(project, 'direction', brief);
-    return [{ ...t, inputs: [...t.inputs, FILES.approachChoice], acceptance: [`The operator chose ${choice.approach} (${choice.name}) at the approach pause: "${choice.note}". It is the primaryApproach; interpret it as a complete method, and say why the others were not chosen`, ...t.acceptance] }];
+    return [...brand, { ...t, ...(brand.length ? { depends_on: ['brand-identity'] } : {}), inputs: [...t.inputs, FILES.approachChoice], acceptance: [`The operator chose ${choice.approach} (${choice.name}) at the approach pause: "${choice.note}". It is the primaryApproach; interpret it as a complete method, and say why the others were not chosen`, ...t.acceptance] }];
   },
 
-  UX_DESIGN_SYSTEM: (project, brief) => {
+  UX_DESIGN_SYSTEM: (project, brief, { dir }) => {
     const tasks = ['design-system', 'section-plan', 'motion-plan', 'asset-plan'].map((s) => specTask(project, s, brief));
     tasks[1].depends_on = ['design-system'];
     tasks[2].depends_on = ['section-plan'];
     tasks[3].depends_on = ['section-plan'];
-    return tasks;
+    // Workflow 3: the storyboard sits between the section plan and the motion and asset plans.
+    if (workflowVersion(dir) < 3) return tasks;
+    tasks[2].depends_on = ['storyboard'];
+    tasks[3].depends_on = ['storyboard'];
+    return [tasks[0], tasks[1], specTask(project, 'storyboard', brief), tasks[2], tasks[3]];
   },
 
   CONTENT: (project, brief, { dir }) => {
@@ -499,7 +618,7 @@ const PLANS = {
         ...base(project, id),
         id,
         agent: 'design-manager',
-        inputs: [...SPEC_INPUTS, ...SPEC, 'design/directions.json', 'content/copy.json', 'design/reference/methodologies/**', CRAFT, ...(workflowVersion(dir) >= 2 ? [FILES.mediaPrompts, FILES.mediaReview] : [])],
+        inputs: [...SPEC_INPUTS, ...SPEC, 'design/directions.json', 'content/copy.json', 'design/reference/methodologies/**', CRAFT, ...(workflowVersion(dir) >= 2 ? [FILES.mediaPrompts, FILES.mediaReview] : []), ...(workflowVersion(dir) >= 3 ? [...V3, VISUAL_FILES.storyboard] : [])],
         owns_files: [FILES.review],
         must_not_touch: [...SPEC, 'content/**', 'site/**'],
         acceptance: [
@@ -510,7 +629,9 @@ const PLANS = {
           'verdict "ready" if there are no blocking findings, even with notes. Otherwise verdict "changes"',
           `Read ${CRAFT_FILE}. Score the specification 1 to 10 for Design, Usability, Creativity and Content as Awwwards would. A score under 7 on any is a blocking finding naming the stage that owns it and the exact change. A centred hero, equal cards and fade-up motion on everything is a 4`,
           ...businessAcceptance(brief, 'review'),
+          ...mediaAcceptance(brief, 'review'),
           ...(workflowVersion(dir) >= 2 ? SLOP_REVIEW : []),
+          ...(workflowVersion(dir) >= 3 ? ['Hold the specification to the visual direction: the brand identity\'s style is carried by the design system\'s atmosphere, the storyboard tells one story the section plan builds, and the moodboard\'s anti-references appear nowhere. A section that ignores its storyboard frame is a blocking finding against section-plan or storyboard'] : []),
           shape('designReview'),
         ],
         verify: verify('review'),
@@ -535,7 +656,8 @@ const PLANS = {
     const direction = readJson(join(dir, FILES.direction));
     const approaches = [direction.primaryApproach, ...direction.combination.map((c) => c.approach)];
     copyReference(dir, direction.primaryApproach);
-    const specInputs = [...SPEC, FILES.review, 'design/reference/methodologies/**', 'design/reference/skill/**', CRAFT, 'content/copy.json'];
+    const specInputs = [...SPEC, FILES.review, 'design/reference/methodologies/**', 'design/reference/skill/**', CRAFT, 'content/copy.json', ...(workflowVersion(dir) >= 3 ? [...V3, VISUAL_FILES.storyboard] : [])];
+    const v3Build = workflowVersion(dir) >= 3 ? V3_LINES.build : [];
     const plan = readJson(join(dir, FILES.sectionPlan));
     writeStubs(dir, direction.primaryApproach, plan);
     const siteFile = join(dir, 'site', 'src', 'site.json');
@@ -559,6 +681,7 @@ const PLANS = {
           'Add site/src/lib/motion.js: the motion plan\'s shared behaviour for this approach, wired from data-motion attributes. Reduced motion shows every word, fully visible. Use the approach\'s recipes in site/src/lib/ when they fit',
           'Keep the starter\'s page routes and the skip link. Do not write page sections: each page is built next, in parallel, by its own task, and none of them may edit these shared files, so put everything the pages share here',
           'Prepare site/public for every page: only the files design/asset-plan.json lists, and any image rendered under 300 px wide gets its own small file (a -thumb variant or sized copy). Add the packages the approaches need to site/package.json',
+          ...v3Build.slice(1),
         ],
         verify: verify('foundation'),
       },
@@ -590,6 +713,7 @@ const PLANS = {
           'Motion: for each motion id a section uses, put data-motion="<motion id>" on the element that moves or responds, and implement the behaviour through site/src/lib/motion.js. Hover motions need a real visible change on hover',
           'Keep to the primary approach. Do not import libraries from any other approach (the operator-chosen 3D accent below is the one exception: it uses the Scene3D section the harness already added)',
           ...mediaAcceptance(brief, 'build'),
+          ...v3Build,
           'Keep it fast: the largest image in the first screen loads eagerly with fetchpriority="high" and the others lazily, every image has width and height, and JavaScript for motion loads after the first paint. The performance gate fails over 2.5 s LCP',
           'Hero images stay small: aim under 60 KB for the first-screen image; prefer a tighter crop or stronger compression over a heavier file',
           'The verify command builds the site and renders it. Its output lists exactly what failed; fix that on the next attempt',
@@ -669,9 +793,22 @@ export function planPhase(project, { phase, actor = 'lead-developer', ...opts } 
   if (!existsSync(briefFile)) throw new ConfigMissing(`${project} has no brief`, { hint: `Run forge intake ${project} first.` });
   const brief = readJson(briefFile);
   copyReference(dir);
-  const have = new Set(listTasks(project, opts).map((t) => t.id));
+  // Workflow 3: the libraries and styles picked for this brief. A project planned before workflow 3
+  // (one past research with no marker, or an older marker) is left as it was.
+  if ((existsSync(join(dir, FILES.workflow)) ? workflowVersion(dir) : current === 'RESEARCH' ? WORKFLOW_VERSION : 1) >= 3) writeVisualReference(dir, brief);
+  const board = listTasks(project, opts);
+  const have = new Set(board.map((t) => t.id));
+  // A dependency whose task was replaced by a fix (sent back, or retried by the operator) waits on
+  // the latest fix instead: the original stays blocked as superseded and would never finish.
+  const latestFix = (id) => board.filter((x) => x.id.startsWith(`${id}-fix-`)).sort((a, b) => Number(a.id.split('-fix-')[1]) - Number(b.id.split('-fix-')[1])).at(-1)?.id;
+  const resolve = (id) => {
+    const own = board.find((x) => x.id === id);
+    const fix = latestFix(id);
+    return fix && (!own || own.status === 'blocked') ? fix : id;
+  };
   const added = [];
-  for (const t of plan(project, brief, { dir, opts })) {
+  for (const t0 of plan(project, brief, { dir, opts })) {
+    const t = { ...t0, depends_on: (t0.depends_on ?? []).map(resolve) };
     if (have.has(t.id)) continue;
     // A project whose research is planned now follows the current workflow's rules from here on.
     if (t.id === 'research') writeJsonAtomic(join(dir, FILES.workflow), { version: WORKFLOW_VERSION, plannedAt: new Date().toISOString() });

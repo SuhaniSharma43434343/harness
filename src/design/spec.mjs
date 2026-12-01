@@ -6,6 +6,8 @@ import { ROOT } from '../core/workspace.mjs';
 import { toMarkdown, pageFile } from '../site/content.mjs';
 import { tokensFromDirection } from '../site/tokens.mjs';
 import { atmosphereProblems } from '../site/atmosphere.mjs';
+import { brandProblems, designSystemStyleProblems, moodboardProblems, storyboardProblems, VISUAL_FILES } from './visual.mjs';
+import { errorRuleProblems } from './error-checks.mjs';
 
 // The design specification: the files that must exist, complete and consistent, before anyone
 // writes site code. Each stage has one check that returns a list of problems in plain words. The
@@ -41,12 +43,18 @@ export const FILES = {
   mediaPrompts: 'design/media-prompts.json',
   mediaReview: 'design/media-review.json',
   approachChoice: 'design/approach-choice.json',
+  moodboard: VISUAL_FILES.moodboard,
+  findings: VISUAL_FILES.findings,
+  brandIdentity: VISUAL_FILES.brandIdentity,
+  storyboard: VISUAL_FILES.storyboard,
 };
 
 // The workflow version a project was planned under. The planner writes design/reference/workflow.json
 // when it plans research, so a project started before a rule existed keeps the rules it was built
 // with: readiness() re-runs every check before the build, and a new rule must not fail old work.
-export const WORKFLOW_VERSION = 2;
+// Workflow 3 adds the visual direction before the build: reference findings and a moodboard, the brand
+// identity and its visual style, and a storyboard of every section.
+export const WORKFLOW_VERSION = 3;
 export function workflowVersion(dir) {
   const w = read(dir, FILES.workflow);
   return Number.isInteger(w?.version) ? w.version : 1;
@@ -280,9 +288,11 @@ function componentProblems(s) {
 export const HIERARCHY = { 1: 'what it is and is not', 2: 'wants and needs', 3: 'the risk or cost of not acting', 4: 'advantages', 5: 'why better than others', 6: 'deep decision FAQs' };
 const DECORATION = /\b(orbs?|blobs?|floating (shapes|spheres|bubbles|particles|objects)|decorative 3d|random 3d)\b/i;
 const MEDIA_KINDS = { photo: ['photo'], video: ['video', 'frames'], 'custom-authored': ['svg', 'illustration', 'css-art', 'shader', 'frames'] };
+// assets: the asset plan's assets, or null before the asset plan is written (it is planned after the
+// section plan, so the media kinds are checked once it exists: at the review and before the build).
 export function hierarchyProblems(plan, { crux, assets = [] } = {}) {
   const problems = [];
-  const kinds = new Map(assets.map((a) => [a.id, a.kind]));
+  const kinds = new Map((assets ?? []).map((a) => [a.id, a.kind]));
   const empty = new Set(Object.entries(crux?.buckets ?? {}).filter(([, b]) => !b.items.length).map(([k]) => k));
   for (const page of pagesOf(plan)) {
     if (!page.flow) problems.push(`${page.slug}: give the page a flow: primary (runs the six steps), supporting or utility`);
@@ -293,7 +303,7 @@ export function hierarchyProblems(plan, { crux, assets = [] } = {}) {
       if (s.contentBucket && empty.has(s.contentBucket) && s.hierarchyStep !== 'none' && !/\bgap\b/i.test(s.purpose)) problems.push(`${s.id}: the ${s.contentBucket} bucket has no facts in research/crux.json; plan around its gap (say so in the purpose) instead of a section that would need invented content`);
       if (DECORATION.test(`${s.composition} ${s.background} ${s.purpose}`)) problems.push(`${s.id}: floating orbs, blobs and random 3D are decoration with no job; give the section a visual that says something about the business`);
       const want = MEDIA_KINDS[s.media];
-      if (want && !s.assets.some((id) => want.includes(kinds.get(id)))) problems.push(`${s.id}: its media is ${s.media}, so it needs an asset of kind ${want.join(' or ')} in design/asset-plan.json`);
+      if (want && assets !== null && !s.assets.some((id) => want.includes(kinds.get(id)))) problems.push(`${s.id}: its media is ${s.media}, so it needs an asset of kind ${want.join(' or ')} in design/asset-plan.json`);
     }
     const steps = page.sections.map((s) => s.hierarchyStep).filter((x) => Number.isInteger(x));
     if (page.flow === 'primary' || page.flow === 'supporting') {
@@ -339,7 +349,8 @@ function mediaPromptProblems(dir) {
   if (words(m.styleLock) < 12) problems.push('design/media-prompts.json: the styleLock must state the B2 look every prompt shares: palette, light, lens, grain and mood');
   for (const s of sectionsOf(plan)) {
     if (s.media !== 'photo' && s.media !== 'video') continue;
-    for (const id of s.assets.filter((x) => ['photo', 'video'].includes(assets.get(x)?.kind))) {
+    // The client's own photos and videos exist already: there is nothing to generate, so no prompt.
+    for (const id of s.assets.filter((x) => ['photo', 'video'].includes(assets.get(x)?.kind) && !['client', 'generated'].includes(assets.get(x)?.source))) {
       const p = m.prompts.find((x) => x.asset === id && x.section === s.id);
       if (!p) problems.push(`design/media-prompts.json: ${s.id} needs a prompt for ${id}`);
       else if (p.format !== assets.get(id).kind) problems.push(`design/media-prompts.json: the prompt for ${id} is a ${p.format}, but the asset is a ${assets.get(id).kind}`);
@@ -591,6 +602,14 @@ export const CHECKS = {
       problems.push(...componentProblems(s));
       problems.push(...atmosphereProblems(s.atmosphere, [...Object.values(tokens.color), s.color.secondary].filter(Boolean)));
     }
+    if (workflowVersion(dir) >= 3) problems.push(...designSystemStyleProblems(dir, s), ...errorRuleProblems(dir, 'design-system'));
+    // Workflow 3, from the owner's review: no empty bands. The largest step of the spacing scale is at
+    // most 128px, so no section can be padded into a blank screen.
+    if (workflowVersion(dir) >= 3) {
+      const px = (v) => { const m = /^(\d+(?:\.\d+)?)(px|rem)$/.exec(String(v).trim()); return m ? Number(m[1]) * (m[2] === 'rem' ? 16 : 1) : null; };
+      const big = (s.spacing?.scale ?? []).map(px).filter((n) => n !== null && n > 128);
+      if (big.length) problems.push(`design/design-system.json: spacing steps of ${big.join(', ')}px leave empty bands between sections; keep the scale at 128px or under`);
+    }
     return problems;
   },
 
@@ -683,11 +702,13 @@ export const CHECKS = {
       const hits = spots(id);
       if (!hits.length) problems.push(`design/section-plan.json: the operator supplied a video, so one section must list the asset "${id}"`);
       else if (vd.role === 'hero-loop' && !hits.some((h) => h.slug === '/' && h.i === 0)) problems.push(`design/section-plan.json: the video "${id}" is a hero loop and belongs in the first section of the home page`);
+      else if (vd.role === 'scroll-scrub' && hits.some((h) => h.slug === '/' && h.i === 0)) problems.push(`design/section-plan.json: the scroll video "${id}" pins the page while it plays, so it never opens the home page; place it after the first section`);
       else if (vd.role === 'story-clip' && hits.every((h) => h.i === 0)) problems.push(`design/section-plan.json: the video "${id}" is a tap-to-play story clip; it must not sit in a page's first section`);
     }
     const heroSection = homePlan?.sections?.[0];
     if (heroSection && CENTRED_HERO.test(heroSection.composition) && !BROKEN_GRID.test(heroSection.composition)) problems.push('design/section-plan.json: the home hero is a centred layout with nothing overlapping or bleeding; give it scale contrast and one element that breaks the grid');
-    if (workflowVersion(dir) >= 2) problems.push(...hierarchyProblems(plan, { crux: read(dir, FILES.crux), assets: assets?.assets ?? [] }), ...visualProblems(plan, direction), ...anchorProblems(plan));
+    if (workflowVersion(dir) >= 2) problems.push(...hierarchyProblems(plan, { crux: read(dir, FILES.crux), assets: assets ? assets.assets ?? [] : null }), ...visualProblems(plan, direction), ...anchorProblems(plan));
+    if (workflowVersion(dir) >= 3) problems.push(...errorRuleProblems(dir, 'section-plan'));
     return problems;
   },
 
@@ -710,6 +731,7 @@ export const CHECKS = {
     if (!kinds.has('scroll') && !kinds.has('pin')) problems.push('design/motion-plan.json: define at least one scroll-linked motion (kind "scroll" or "pin")');
     for (const x of m.motions) if (words(x.purpose) < 4) problems.push(`design/motion-plan.json: motion ${x.id} needs a purpose: what does it make clearer?`);
     if (workflowVersion(dir) >= 2) problems.push(...techniqueProblems(m, direction));
+    if (workflowVersion(dir) >= 3) problems.push(...errorRuleProblems(dir, 'motion-plan'));
     return problems;
   },
 
@@ -733,6 +755,7 @@ export const CHECKS = {
       if (x.source !== 'authored' && !x.file) problems.push(`design/asset-plan.json: asset ${x.id} needs a file path under assets/public/`);
       if (words(x.description) < 5) problems.push(`design/asset-plan.json: describe asset ${x.id} so someone could make or find it`);
     }
+    if (workflowVersion(dir) >= 3) problems.push(...errorRuleProblems(dir, 'asset-plan'));
     return problems;
   },
 
@@ -803,6 +826,11 @@ export const CHECKS = {
     for (const p of brief?.pages ?? []) if (!c.pages.some((x) => x.slug === p.slug)) problems.push(`content/copy.json: page ${p.slug} is missing`);
     problems.push(...contentRuleProblems(c, brief?.contentRules ?? []));
     if (workflowVersion(dir) >= 2 && plan) problems.push(...deepFaqProblems(c, plan), ...voiceProblems(c));
+    // Workflow 3, from the owner's review: a small label over every heading is a machine-made tell.
+    if (workflowVersion(dir) >= 3) for (const p of c.pages) {
+      const n = p.sections.filter((s) => String(s.eyebrow ?? '').trim()).length;
+      if (n > 1) problems.push(`content/copy.json: ${p.slug} has ${n} eyebrows; keep at most one on a page (none is fine): let the headlines speak`);
+    }
     return problems;
   },
 
@@ -823,6 +851,19 @@ export const CHECKS = {
   'media-review'(dir) {
     return workflowVersion(dir) >= 2 ? mediaReviewProblems(dir) : [];
   },
+
+  // Workflow 3 only: a project planned before them is not asked for these files.
+  moodboard(dir) {
+    return workflowVersion(dir) >= 3 ? moodboardProblems(dir) : [];
+  },
+
+  'brand-identity'(dir) {
+    return workflowVersion(dir) >= 3 ? brandProblems(dir) : [];
+  },
+
+  storyboard(dir) {
+    return workflowVersion(dir) >= 3 ? storyboardProblems(dir) : [];
+  },
 };
 
 // An operator-queued rewrite (forge design retry <stage> --fresh, for a stage the project has not
@@ -841,9 +882,12 @@ for (const [id, fn] of Object.entries(CHECKS)) CHECKS[id] = (dir, ...rest) => [.
 // Stage order: where each stage's work is done, and the task that does it.
 export const STAGES = [
   { id: 'research', phase: 'RESEARCH', task: 'research', agent: 'research-strategy', owns: ['research/**'], label: 'Research and positioning' },
+  { id: 'moodboard', phase: 'RESEARCH', task: 'moodboard', agent: 'moodboard-specialist', owns: [VISUAL_FILES.findings, VISUAL_FILES.moodboard], label: 'Reference findings and moodboard' },
+  { id: 'brand-identity', phase: 'APPROACH_SELECTION', task: 'brand-identity', agent: 'brand-designer', owns: [VISUAL_FILES.brandIdentity], label: 'Brand identity and visual style' },
   { id: 'direction', phase: 'APPROACH_SELECTION', task: 'direction', agent: 'design-manager', owns: ['design/direction.json', 'design/direction.md'], label: 'Design direction' },
   { id: 'design-system', phase: 'UX_DESIGN_SYSTEM', task: 'design-system', agent: 'creative-director', owns: ['design/design-system.json'], label: 'Design system' },
   { id: 'section-plan', phase: 'UX_DESIGN_SYSTEM', task: 'section-plan', agent: 'creative-director', owns: ['design/section-plan.json'], label: 'Section layouts and responsive behaviour' },
+  { id: 'storyboard', phase: 'UX_DESIGN_SYSTEM', task: 'storyboard', agent: 'creative-director', owns: [VISUAL_FILES.storyboard], label: 'Storyboard of every section' },
   { id: 'motion-plan', phase: 'UX_DESIGN_SYSTEM', task: 'motion-plan', agent: 'creative-director', owns: ['design/motion-plan.json'], label: 'Animation and interaction' },
   { id: 'asset-plan', phase: 'UX_DESIGN_SYSTEM', task: 'asset-plan', agent: 'creative-director', owns: ['design/asset-plan.json'], label: 'Visual asset requirements' },
   { id: 'copy', phase: 'CONTENT', task: 'copy', agent: 'content-ux', owns: ['content/copy.json', 'content/claims.json'], label: 'Actual section content' },

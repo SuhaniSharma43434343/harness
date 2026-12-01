@@ -261,3 +261,18 @@ test('a ruled list (one hairline per row) is not a card grid; boxed tiles are', 
   assert.equal(ruled.metrics.cardShare, 0, 'a ruled list is not a card grid');
   assert.equal(boxed.metrics.cardShare, 0.5, 'boxed tiles are a card grid (one of two sections)');
 });
+
+test('workflow 3: index numbers used as decoration and an eyebrow over every heading are named', { skip }, async () => {
+  const v3 = { 'design/reference/workflow.json': { version: 3 } };
+  const clean = await fidelity(project(GOOD, v3));
+  for (const id of ['decorative-numbering', 'eyebrow-everywhere', 'faded-content']) assert.ok(!ids(clean).includes(id), id);
+  const slop = GOOD
+    .replace('<h1>', '<span>01</span><span>02</span><span>03</span><p style="text-transform:uppercase;font-size:12px">The quote</p><h1>')
+    .replace('<h2>', '<p style="text-transform:uppercase;font-size:12px">Proof</p><h2>')
+    .replace('</body>', '<div data-section="extra"><p style="text-transform:uppercase;font-size:12px">More</p><h3>Three</h3></div></body>');
+  const r = await fidelity(project(slop, v3));
+  assert.ok(ids(r).includes('decorative-numbering'));
+  assert.ok(ids(r).includes('eyebrow-everywhere'));
+  const older = await fidelity(project(slop));
+  assert.ok(!ids(older).includes('decorative-numbering'), 'a project planned before workflow 3 is not held to it');
+});

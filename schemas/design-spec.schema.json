@@ -1237,6 +1237,25 @@
               }
             }
           }
+        },
+        "style": {
+          "description": "Workflow 3: the brand identity's visual style (registry/design/styles.json); the atmosphere must build it.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "primary"
+          ],
+          "properties": {
+            "primary": {
+              "$ref": "#/definitions/kebab"
+            },
+            "secondary": {
+              "$ref": "#/definitions/kebab"
+            },
+            "application": {
+              "$ref": "#/definitions/text"
+            }
+          }
         }
       }
     },
@@ -1629,7 +1648,8 @@
                 "enum": [
                   "client",
                   "licensed",
-                  "authored"
+                  "authored",
+                  "generated"
                 ]
               },
               "file": {
@@ -2262,6 +2282,416 @@
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]*$",
       "description": "A pattern id from design/reference/craft/patterns.json, or \"custom\"."
+    },
+    "referenceFindings": {
+      "description": "Workflow 3: what the Moodboard Specialist found in the reference libraries picked for this brief (design/reference/library-selection.json). Each finding is a pattern to learn from, never code, images or text to copy.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "findings"
+      ],
+      "properties": {
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "library",
+              "url",
+              "category",
+              "title",
+              "observed",
+              "howToBuild"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/definitions/kebab"
+              },
+              "library": {
+                "type": "string",
+                "minLength": 2,
+                "description": "A library id from design/reference/library-selection.json, or \"positioning\" for a reference or competitor in research/positioning.json."
+              },
+              "url": {
+                "type": "string",
+                "pattern": "^https?://"
+              },
+              "via": {
+                "type": "string",
+                "pattern": "^https?://",
+                "description": "The library page that led to a showcased site, when url is that site."
+              },
+              "category": {
+                "enum": [
+                  "layout",
+                  "navigation",
+                  "footer",
+                  "component",
+                  "typography",
+                  "colour",
+                  "motion",
+                  "interaction",
+                  "3d",
+                  "shader",
+                  "product-flow"
+                ]
+              },
+              "title": {
+                "$ref": "#/definitions/text"
+              },
+              "observed": {
+                "$ref": "#/definitions/text",
+                "description": "What was actually seen on the page: observed, not assumed."
+              },
+              "howToBuild": {
+                "$ref": "#/definitions/text",
+                "description": "How to build the pattern in this site's stack (Astro, CSS, the approach's libraries)."
+              },
+              "appliesTo": {
+                "$ref": "#/definitions/text",
+                "description": "Where it could go: a section role, the navigation, the footer."
+              }
+            }
+          }
+        },
+        "limits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "library": {
+                "type": "string"
+              },
+              "category": {
+                "enum": [
+                  "layout",
+                  "navigation",
+                  "footer",
+                  "component",
+                  "typography",
+                  "colour",
+                  "motion",
+                  "interaction",
+                  "3d",
+                  "shader",
+                  "product-flow"
+                ]
+              },
+              "reason": {
+                "$ref": "#/definitions/text"
+              }
+            }
+          }
+        }
+      }
+    },
+    "moodboard": {
+      "description": "Workflow 3: the moodboard, tied to reference findings. It guides the brand identity, the direction, the storyboard and the build.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "concept",
+        "palette",
+        "typography",
+        "imagery",
+        "motion",
+        "layoutRhythm",
+        "references",
+        "antiReferences",
+        "storyArc"
+      ],
+      "properties": {
+        "concept": {
+          "$ref": "#/definitions/text"
+        },
+        "palette": {
+          "$ref": "#/definitions/text"
+        },
+        "typography": {
+          "$ref": "#/definitions/text"
+        },
+        "imagery": {
+          "$ref": "#/definitions/text"
+        },
+        "motion": {
+          "$ref": "#/definitions/text"
+        },
+        "layoutRhythm": {
+          "$ref": "#/definitions/text"
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "finding",
+              "use"
+            ],
+            "properties": {
+              "finding": {
+                "$ref": "#/definitions/kebab"
+              },
+              "use": {
+                "$ref": "#/definitions/text"
+              }
+            }
+          }
+        },
+        "antiReferences": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "what",
+              "why"
+            ],
+            "properties": {
+              "what": {
+                "$ref": "#/definitions/text"
+              },
+              "why": {
+                "$ref": "#/definitions/text"
+              }
+            }
+          }
+        },
+        "storyArc": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "beat",
+              "idea"
+            ],
+            "properties": {
+              "beat": {
+                "$ref": "#/definitions/text"
+              },
+              "idea": {
+                "$ref": "#/definitions/text"
+              }
+            }
+          }
+        }
+      }
+    },
+    "brandIdentity": {
+      "description": "Workflow 3: the Brand Designer's identity: personality, voice, emotional hook and the visual style (one of the 20 in registry/design/styles.json) the design system builds.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "personality",
+        "voice",
+        "emotionalHook",
+        "style",
+        "colourStrategy",
+        "typePersonality"
+      ],
+      "properties": {
+        "personality": {
+          "$ref": "#/definitions/textList"
+        },
+        "voice": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tone",
+            "doSay",
+            "neverSay"
+          ],
+          "properties": {
+            "tone": {
+              "$ref": "#/definitions/text"
+            },
+            "doSay": {
+              "$ref": "#/definitions/textList"
+            },
+            "neverSay": {
+              "$ref": "#/definitions/textList"
+            }
+          }
+        },
+        "emotionalHook": {
+          "$ref": "#/definitions/text"
+        },
+        "style": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "primary",
+            "why"
+          ],
+          "properties": {
+            "primary": {
+              "$ref": "#/definitions/kebab"
+            },
+            "secondary": {
+              "$ref": "#/definitions/kebab"
+            },
+            "why": {
+              "$ref": "#/definitions/text"
+            }
+          }
+        },
+        "colourStrategy": {
+          "$ref": "#/definitions/text"
+        },
+        "typePersonality": {
+          "$ref": "#/definitions/text"
+        },
+        "avoid": {
+          "$ref": "#/definitions/textList"
+        }
+      }
+    },
+    "storyboard": {
+      "description": "Workflow 3: one frame per planned section, in plan order: what the visitor sees, the media that shows it, the motion beat and the hand-over to the next frame.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pages"
+      ],
+      "properties": {
+        "pages": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "slug",
+              "frames"
+            ],
+            "properties": {
+              "slug": {
+                "type": "string",
+                "pattern": "^/"
+              },
+              "frames": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "section",
+                    "scene",
+                    "focal",
+                    "media",
+                    "mediaBrief",
+                    "motionBeat",
+                    "transitionToNext",
+                    "references"
+                  ],
+                  "properties": {
+                    "section": {
+                      "$ref": "#/definitions/kebab"
+                    },
+                    "scene": {
+                      "$ref": "#/definitions/text"
+                    },
+                    "focal": {
+                      "$ref": "#/definitions/text"
+                    },
+                    "media": {
+                      "enum": [
+                        "photo",
+                        "video",
+                        "3d",
+                        "spline",
+                        "shader",
+                        "svg",
+                        "illustration",
+                        "tool",
+                        "type"
+                      ]
+                    },
+                    "mediaBrief": {
+                      "$ref": "#/definitions/text",
+                      "description": "What the photo, video, 3D scene or authored visual shows, as a seed for its prompt or build."
+                    },
+                    "motionBeat": {
+                      "$ref": "#/definitions/text"
+                    },
+                    "transitionToNext": {
+                      "type": "string"
+                    },
+                    "references": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/definitions/kebab"
+                      }
+                    },
+                    "film": {
+                      "description": "Workflow 3: for a frame whose media is video and that has no client video: the scroll film the harness generates (free provider by default) and the scroll video engine plays. One continuous take in 3 to 6 beats.",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "beats"
+                      ],
+                      "properties": {
+                        "beats": {
+                          "type": "array",
+                          "minItems": 3,
+                          "maxItems": 6,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "action",
+                              "title"
+                            ],
+                            "properties": {
+                              "action": {
+                                "$ref": "#/definitions/text",
+                                "description": "What visibly happens in this beat, the camera and the light."
+                              },
+                              "title": {
+                                "$ref": "#/definitions/text",
+                                "description": "The scene title shown over the film while this beat plays."
+                              },
+                              "line": {
+                                "type": "string",
+                                "description": "One short line under the title."
+                              },
+                              "durationS": {
+                                "type": "number",
+                                "minimum": 1,
+                                "maximum": 4
+                              }
+                            }
+                          }
+                        },
+                        "subject": {
+                          "type": "string"
+                        },
+                        "setting": {
+                          "type": "string"
+                        },
+                        "camera": {
+                          "type": "string"
+                        },
+                        "light": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

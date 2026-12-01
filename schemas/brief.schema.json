@@ -203,7 +203,7 @@
             "decision": { "enum": ["chosen", "skipped"] },
             "reason": { "type": "string" },
             "id": { "type": "string" },
-            "role": { "enum": ["hero-loop", "story-clip"] },
+            "role": { "enum": ["hero-loop", "story-clip", "scroll-scrub"], "description": "scroll-scrub: played by the scroll video engine (APP-02 ScrollVideo), its config in design/scroll-video/<id>.json." },
             "sound": { "type": "boolean" },
             "page": { "type": "string" },
             "section": { "type": "string" },
@@ -214,7 +214,8 @@
             "url": { "type": "string" },
             "mp4": { "type": "string" },
             "webm": { "type": "string" },
-            "poster": { "type": "string" }
+            "poster": { "type": "string" },
+            "config": { "type": "string", "description": "For scroll-scrub: design/scroll-video/<id>.json." }
           },
           "required": ["decision"]
         }

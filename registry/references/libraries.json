@@ -1,0 +1,165 @@
+{
+  "libraryVersion": "1.0.0",
+  "note": "The reference libraries the Moodboard Specialist researches when a brief arrives (workflow 3). The harness picks the libraries that match the brief (src/design/visual.mjs selectLibraries) and writes the pick to design/reference/library-selection.json; the agent studies only those. Each URL was opened on 2026-11-14 and answered (status below). Findings are patterns to learn from, never code, images or text to copy: the starter is Astro, so a React component is a pattern to rebuild, not a package to install. Third-party screenshots stay internal evidence and never ship in a site.",
+  "categories": ["layout", "navigation", "footer", "component", "typography", "colour", "motion", "interaction", "3d", "shader", "product-flow"],
+  "libraries": [
+    {
+      "id": "scrolltide",
+      "name": "ScrollTide",
+      "url": "https://www.scrolltide.com/",
+      "checked": "2026-11-14: 200",
+      "covers": ["motion", "interaction", "layout"],
+      "strength": "Scroll-driven storytelling: pinned scenes, scroll-linked reveals and section hand-overs.",
+      "approaches": ["APP-02", "APP-07", "APP-08", "APP-01"],
+      "tags": ["storytelling", "scroll", "cinematic"],
+      "minMotion": 2
+    },
+    {
+      "id": "refero",
+      "name": "Refero",
+      "url": "https://refero.design/",
+      "checked": "2026-11-14: 200",
+      "covers": ["layout", "component", "product-flow", "typography"],
+      "strength": "Real product screens and flows from shipped apps and sites: pricing, onboarding, dashboards, forms.",
+      "approaches": ["APP-01", "APP-03", "APP-04", "APP-05", "APP-06", "APP-07", "APP-08"],
+      "tags": ["saas", "product", "app", "pricing", "forms", "dashboard"],
+      "access": "Some pages need an account; record what a visitor without one can see."
+    },
+    {
+      "id": "navbar-gallery",
+      "name": "Navbar Gallery",
+      "url": "https://www.navbar.gallery/",
+      "checked": "2026-11-14: 200",
+      "covers": ["navigation"],
+      "strength": "Navigation bars from real sites: placement, menus, mobile patterns and behaviour on scroll.",
+      "approaches": ["APP-01", "APP-02", "APP-03", "APP-04", "APP-05", "APP-06", "APP-07", "APP-08"],
+      "tags": ["navigation", "header"],
+      "always": true
+    },
+    {
+      "id": "footer-design",
+      "name": "Footer Design",
+      "url": "https://www.footer.design/",
+      "checked": "2026-11-14: 200",
+      "covers": ["footer"],
+      "strength": "Footers from real sites: monumental wordmarks, sitemaps, sign-ups and closing calls to action.",
+      "approaches": ["APP-01", "APP-02", "APP-03", "APP-04", "APP-05", "APP-06", "APP-07", "APP-08"],
+      "tags": ["footer"],
+      "always": true
+    },
+    {
+      "id": "21st-dev",
+      "name": "21st.dev",
+      "url": "https://21st.dev/",
+      "checked": "2026-11-14: 200",
+      "covers": ["component", "interaction"],
+      "strength": "Community UI components: heroes, pricing, testimonials, bento grids, buttons with motion.",
+      "approaches": ["APP-01", "APP-03", "APP-05", "APP-06", "APP-07"],
+      "tags": ["saas", "startup", "product", "components"],
+      "stack": "React and Tailwind: rebuild the pattern in Astro, never install it"
+    },
+    {
+      "id": "origin-ui",
+      "name": "Origin UI (now coss.com/ui)",
+      "url": "https://coss.com/ui",
+      "checked": "2026-11-14: 200 (originui.com redirects here)",
+      "covers": ["component"],
+      "strength": "Accessible form controls, inputs, selects, toggles and small components with careful states.",
+      "approaches": ["APP-01", "APP-03", "APP-06"],
+      "tags": ["forms", "controls", "saas", "booking"],
+      "stack": "React and Tailwind: rebuild the pattern in Astro, never install it"
+    },
+    {
+      "id": "aceternity-ui",
+      "name": "Aceternity UI",
+      "url": "https://ui.aceternity.com/",
+      "checked": "2026-11-14: 200",
+      "covers": ["component", "motion", "interaction"],
+      "strength": "Animated components: spotlight cards, parallax heroes, text effects, background beams.",
+      "approaches": ["APP-01", "APP-05", "APP-07"],
+      "tags": ["saas", "startup", "tech", "ai"],
+      "minMotion": 2,
+      "stack": "React and Framer Motion: rebuild the pattern in Astro, never install it",
+      "caution": "Many of its effects are the stock look of AI-made sites; take a pattern only when the brand needs it"
+    },
+    {
+      "id": "react-bits",
+      "name": "React Bits",
+      "url": "https://reactbits.dev/",
+      "checked": "2026-11-14: 200",
+      "covers": ["motion", "typography", "interaction", "shader"],
+      "strength": "Animated text, backgrounds and micro-interactions, each with its parameters.",
+      "approaches": ["APP-01", "APP-02", "APP-05", "APP-06"],
+      "tags": ["creative", "portfolio", "agency", "playful"],
+      "minMotion": 2,
+      "stack": "React: rebuild the pattern in Astro, never install it"
+    },
+    {
+      "id": "motion-dev",
+      "name": "Motion (motion.dev) examples",
+      "url": "https://motion.dev/examples",
+      "checked": "2026-11-14: 200",
+      "covers": ["motion", "interaction"],
+      "strength": "Worked motion examples: springs, scroll-linked animation, layout transitions, gestures.",
+      "approaches": ["APP-01", "APP-02", "APP-03", "APP-04", "APP-05", "APP-06", "APP-07", "APP-08"],
+      "tags": ["motion", "animation"],
+      "minMotion": 1
+    },
+    {
+      "id": "gsap-showcase",
+      "name": "GSAP showcase",
+      "url": "https://gsap.com/showcase/",
+      "checked": "2026-11-14: 200",
+      "covers": ["motion", "interaction", "layout"],
+      "strength": "Award-level sites built with GSAP: pinned timelines, scroll scenes, text splits, transitions.",
+      "approaches": ["APP-02", "APP-07", "APP-08", "APP-06"],
+      "tags": ["cinematic", "storytelling", "agency", "luxury"],
+      "minMotion": 2
+    },
+    {
+      "id": "spline-community",
+      "name": "Spline community",
+      "url": "https://community.spline.design/",
+      "checked": "2026-11-14: 200",
+      "covers": ["3d", "interaction"],
+      "strength": "Interactive 3D scenes: product turntables, hover-reactive objects, lighting and material set-ups.",
+      "approaches": ["APP-04", "APP-03", "APP-07"],
+      "tags": ["3d", "product", "showroom"],
+      "needs": "3d"
+    },
+    {
+      "id": "paper-shaders",
+      "name": "Paper Shaders",
+      "url": "https://shaders.paper.design/",
+      "checked": "2026-11-14: 200",
+      "covers": ["shader", "colour"],
+      "strength": "Ready shader backgrounds (mesh gradients, grain, dithering, waves) with their parameters.",
+      "approaches": ["APP-05", "APP-07", "APP-01"],
+      "tags": ["shader", "gradient", "background", "tech", "ai"],
+      "needs": "shader"
+    },
+    {
+      "id": "awwwards",
+      "name": "Awwwards",
+      "url": "https://www.awwwards.com/",
+      "checked": "2026-11-14: 200",
+      "covers": ["layout", "typography", "colour", "motion", "navigation", "footer"],
+      "strength": "Juried sites by industry and technique: the craft bar every design stage is judged against.",
+      "approaches": ["APP-01", "APP-02", "APP-03", "APP-04", "APP-05", "APP-06", "APP-07", "APP-08"],
+      "tags": ["benchmark", "industry"],
+      "always": true
+    },
+    {
+      "id": "codrops",
+      "name": "Codrops",
+      "url": "https://tympanus.net/codrops/",
+      "checked": "2026-11-14: 403 to a script (blocks automated requests; a browser may load it)",
+      "covers": ["motion", "shader", "3d", "interaction", "typography"],
+      "strength": "Tutorials and demos with full explanations: WebGL effects, image transitions, text animation.",
+      "approaches": ["APP-02", "APP-03", "APP-05", "APP-06", "APP-07", "APP-08"],
+      "tags": ["webgl", "creative", "experimental", "agency"],
+      "minMotion": 2,
+      "access": "Blocks scripted requests; if WebFetch fails, say so in the finding list instead of guessing its content"
+    }
+  ]
+}

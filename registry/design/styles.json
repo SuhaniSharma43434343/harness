@@ -1,0 +1,226 @@
+{
+  "libraryVersion": "1.0.0",
+  "note": "The 20 visual styles (surface and depth treatments, the 'morphisms') a brand identity chooses from (workflow 3). The Brand Designer picks one primary style, and at most one secondary, by brand match: src/design/visual.mjs rankStyles scores each against the brief's industry, tone and words to avoid. 'requires' is executable: the design-system check holds the atmosphere to it, so a style that is chosen is also built. Radii are px of the atmosphere's radius.md. Elevation: none (no shadows), soft (blurred shadows), inset-dual (a raised and a pressed shadow, as in neumorphism and clay), hard-offset (a shadow with no blur).",
+  "styles": [
+    {
+      "id": "flat-editorial",
+      "name": "Flat editorial",
+      "signature": "Depth from type scale, whitespace and photography alone: no shadows, hairline rules, generous margins.",
+      "suits": ["editorial", "publishing", "law", "consulting", "architecture", "cafe", "restaurant", "nonprofit", "calm", "trustworthy", "timeless", "minimal"],
+      "avoid": ["playful", "gaming", "kids"],
+      "approaches": ["APP-01", "APP-02"],
+      "requires": { "elevation": ["none", "soft"], "radiusMax": 6 },
+      "risk": "Can read as a template when the photography is weak; it needs real images and a strong type pairing.",
+      "cost": "lowest"
+    },
+    {
+      "id": "swiss-grid",
+      "name": "Swiss grid",
+      "signature": "A strict visible grid, grotesque type, flat colour fields and asymmetric blocks aligned to columns.",
+      "suits": ["design", "agency", "architecture", "engineering", "museum", "event", "precise", "rational", "bold"],
+      "avoid": ["cozy", "romantic", "wellness"],
+      "approaches": ["APP-01"],
+      "requires": { "elevation": ["none"], "radiusMax": 2 },
+      "risk": "Cold for hospitality or care brands.",
+      "cost": "lowest"
+    },
+    {
+      "id": "glassmorphism",
+      "name": "Glassmorphism",
+      "signature": "Frosted translucent panels over a colourful or photographic ground, with a thin light border.",
+      "suits": ["saas", "fintech", "app", "tech", "modern", "weather", "music"],
+      "avoid": ["law", "heritage", "rustic", "cafe"],
+      "approaches": ["APP-01", "APP-05", "APP-07"],
+      "requires": { "glassBlurMin": 12, "gradients": ["mesh", "radial"] },
+      "risk": "The most overused AI-site look; low contrast on busy grounds. Use only where the brand is genuinely digital.",
+      "cost": "medium (backdrop-filter)"
+    },
+    {
+      "id": "liquid-glass",
+      "name": "Liquid glass",
+      "signature": "Thick, rounded glass with refraction-like highlights and soft caustic light, as if poured.",
+      "suits": ["beverage", "drinks", "cafe", "cosmetics", "skincare", "premium", "fresh", "luxury"],
+      "avoid": ["industrial", "law", "defense"],
+      "approaches": ["APP-01", "APP-03", "APP-05"],
+      "requires": { "glassBlurMin": 16, "radiusMin": 16, "gradients": ["radial", "mesh"] },
+      "risk": "Needs restraint: one or two glass objects, not every panel.",
+      "cost": "medium"
+    },
+    {
+      "id": "acrylic",
+      "name": "Acrylic",
+      "signature": "Lightly frosted panels with visible noise, opaque enough to read, like a Fluent acrylic sheet.",
+      "suits": ["software", "developer", "productivity", "tech", "dashboard", "calm"],
+      "avoid": ["rustic", "heritage"],
+      "approaches": ["APP-01", "APP-05"],
+      "requires": { "glassBlurMin": 8, "texture": ["noise", "grain"] },
+      "risk": "Grey and generic without a strong accent colour.",
+      "cost": "medium"
+    },
+    {
+      "id": "neumorphism",
+      "name": "Neumorphism",
+      "signature": "Soft raised and pressed controls carved from the same surface, lit from one corner.",
+      "suits": ["hardware", "audio", "hearing", "medical-device", "smart-home", "tactile", "calm", "precise"],
+      "avoid": ["high-contrast", "news", "kids"],
+      "approaches": ["APP-01", "APP-03"],
+      "requires": { "elevation": ["inset-dual"], "radiusMin": 12 },
+      "risk": "Low contrast by nature: controls and text must still meet WCAG 2.2 AA, so use it for surfaces, never for text.",
+      "cost": "low"
+    },
+    {
+      "id": "claymorphism",
+      "name": "Claymorphism",
+      "signature": "Chunky, puffy, matte objects with inner highlights and a soft drop shadow, like modelling clay.",
+      "suits": ["kids", "education", "playful", "fintech-consumer", "games", "friendly", "app"],
+      "avoid": ["luxury", "law", "defense", "medical"],
+      "approaches": ["APP-01", "APP-06"],
+      "requires": { "elevation": ["inset-dual"], "radiusMin": 24 },
+      "risk": "Childish for serious services.",
+      "cost": "low"
+    },
+    {
+      "id": "inflated",
+      "name": "Inflated",
+      "signature": "Pill and balloon volumes, oversized radii and glossy highlights, objects that look pumped up.",
+      "suits": ["playful", "consumer", "app", "snacks", "toys", "music", "youthful"],
+      "avoid": ["luxury", "law", "medical", "heritage"],
+      "approaches": ["APP-01", "APP-06"],
+      "requires": { "elevation": ["soft", "inset-dual"], "radiusMin": 32 },
+      "risk": "Wears out fast across many sections; keep it to the hero and controls.",
+      "cost": "low"
+    },
+    {
+      "id": "skeuomorphism",
+      "name": "Skeuomorphism",
+      "signature": "Real-world materials and objects: stitched leather, paper labels, dials, wood, with real light.",
+      "suits": ["craft", "heritage", "whisky", "watch", "instrument", "vintage", "artisan", "tactile"],
+      "avoid": ["saas", "minimal"],
+      "approaches": ["APP-01", "APP-03"],
+      "requires": { "texture": ["paper", "grain", "noise"], "elevation": ["soft", "inset-dual"] },
+      "risk": "Becomes kitsch without real photography of the materials.",
+      "cost": "medium (texture images)"
+    },
+    {
+      "id": "paper",
+      "name": "Paper",
+      "signature": "Printed-paper surfaces: deckle edges, grain, layered sheets, letterpress weight, stamped labels.",
+      "suits": ["cafe", "bakery", "restaurant", "stationery", "books", "artisan", "vintage", "warm", "cozy", "handmade"],
+      "avoid": ["tech", "fintech", "defense"],
+      "approaches": ["APP-01", "APP-02"],
+      "requires": { "texture": ["paper", "grain"], "radiusMax": 8, "elevation": ["soft", "hard-offset", "none"] },
+      "risk": "Grain must stay faint (opacity at most 0.08) so text stays crisp.",
+      "cost": "low"
+    },
+    {
+      "id": "metallic",
+      "name": "Metallic",
+      "signature": "Brushed or polished metal with specular highlights and anisotropic gradients.",
+      "suits": ["defense", "aerospace", "automotive", "engineering", "industrial", "watch", "precise", "premium"],
+      "avoid": ["cozy", "kids", "wellness"],
+      "approaches": ["APP-01", "APP-03", "APP-05", "APP-07"],
+      "requires": { "gradients": ["linear", "conic"], "elevation": ["soft"] },
+      "risk": "Cheap chrome clip-art if overdone; use on one hero object or rule, not on text.",
+      "cost": "low to medium"
+    },
+    {
+      "id": "aurora-mesh",
+      "name": "Aurora mesh",
+      "signature": "Slow-moving mesh gradients and colour blooms behind sharp type, like light through fog.",
+      "suits": ["ai", "saas", "startup", "music", "creative", "wellness", "event"],
+      "avoid": ["law", "heritage", "rustic"],
+      "approaches": ["APP-01", "APP-05", "APP-07"],
+      "requires": { "gradients": ["mesh"] },
+      "risk": "Purple-blue mesh is the default AI-site look; take the colours from the brand, never violet by habit.",
+      "cost": "low (CSS) to medium (shader)"
+    },
+    {
+      "id": "organic",
+      "name": "Organic",
+      "signature": "Pebble and leaf contours, asymmetric blobs used as masks for photos, natural textures and earth colours.",
+      "suits": ["wellness", "eco", "farm", "garden", "skincare", "yoga", "food", "natural", "calm"],
+      "avoid": ["defense", "fintech", "law"],
+      "approaches": ["APP-01", "APP-02"],
+      "requires": { "radiusMin": 24, "texture": ["grain", "paper", "none"] },
+      "risk": "Random floating blobs are slop; every organic shape must mask an image or hold content.",
+      "cost": "low"
+    },
+    {
+      "id": "brutalist",
+      "name": "Brutalist",
+      "signature": "Monolithic blocks, hard offset shadows, raw borders, oversized type and deliberate tension.",
+      "suits": ["fashion", "architecture", "art", "gallery", "music", "streetwear", "bold", "rebellious"],
+      "avoid": ["medical", "care", "cafe", "hospitality", "finance"],
+      "approaches": ["APP-01", "APP-06"],
+      "requires": { "elevation": ["hard-offset", "none"], "radiusMax": 0 },
+      "risk": "Crude 90s boxes are a listed slop failure; brutalism needs exact typography and intention.",
+      "cost": "lowest"
+    },
+    {
+      "id": "material-elevation",
+      "name": "Material elevation",
+      "signature": "Clear layers at set heights, soft ambient shadows, cards that lift on interaction.",
+      "suits": ["app", "dashboard", "booking", "services", "clinic", "practical", "friendly"],
+      "avoid": ["luxury", "art"],
+      "approaches": ["APP-01"],
+      "requires": { "elevation": ["soft"], "radiusMin": 4, "radiusMax": 16 },
+      "risk": "Generic; reserve it for practical service sites and give it a brand colour system.",
+      "cost": "lowest"
+    },
+    {
+      "id": "holographic",
+      "name": "Holographic",
+      "signature": "Iridescent foil gradients that shift with angle or scroll, on a dark or pale ground.",
+      "suits": ["fashion", "beauty", "music", "event", "nightlife", "collectibles", "futuristic"],
+      "avoid": ["law", "medical", "finance", "heritage"],
+      "approaches": ["APP-01", "APP-05", "APP-07"],
+      "requires": { "gradients": ["conic", "linear"] },
+      "risk": "Hard to keep readable; keep foil off text.",
+      "cost": "low (CSS) to medium (shader)"
+    },
+    {
+      "id": "ceramic",
+      "name": "Ceramic",
+      "signature": "Glazed porcelain surfaces: pale, smooth, softly lit, with gentle curvature and a cool sheen.",
+      "suits": ["skincare", "dental", "clinic", "spa", "tableware", "luxury", "clean", "calm", "medical"],
+      "avoid": ["industrial", "streetwear"],
+      "approaches": ["APP-01", "APP-03"],
+      "requires": { "elevation": ["soft"], "radiusMin": 12, "texture": ["none", "noise"] },
+      "risk": "Sterile without warm photography.",
+      "cost": "low"
+    },
+    {
+      "id": "monolith",
+      "name": "Monolith",
+      "signature": "Stone, concrete or slate planes, heavy and still, with architectural light and almost no radius.",
+      "suits": ["architecture", "real-estate", "luxury", "hotel", "law", "private-banking", "timeless", "serious"],
+      "avoid": ["kids", "playful"],
+      "approaches": ["APP-01", "APP-02", "APP-03"],
+      "requires": { "radiusMax": 4, "texture": ["noise", "grain"], "elevation": ["none", "soft"] },
+      "risk": "Can feel cold; needs one warm accent or human photography.",
+      "cost": "low"
+    },
+    {
+      "id": "risograph",
+      "name": "Risograph print",
+      "signature": "Two or three spot inks, overprint, halftone grain and slight misregistration, like a zine.",
+      "suits": ["indie", "bookshop", "brewery", "festival", "arts", "community", "nonprofit", "cafe", "playful"],
+      "avoid": ["luxury", "medical", "defense"],
+      "approaches": ["APP-01"],
+      "requires": { "texture": ["grain", "noise"], "radiusMax": 8, "elevation": ["none", "hard-offset"] },
+      "risk": "Halftone over photos can hide the food or product; keep it to graphics and type.",
+      "cost": "low"
+    },
+    {
+      "id": "cinematic-grain",
+      "name": "Cinematic grain",
+      "signature": "Film stills: dark grounds, pools of directional light, grain, letterboxed imagery and slow fades.",
+      "suits": ["film", "hospitality", "restaurant", "bar", "hotel", "travel", "storytelling", "luxury", "moody"],
+      "avoid": ["kids", "clinic"],
+      "approaches": ["APP-02", "APP-07", "APP-08"],
+      "requires": { "texture": ["grain", "noise"], "gradients": ["radial", "linear"] },
+      "risk": "Dark sites hide content on cheap phones; keep contrast and test the first screen in daylight.",
+      "cost": "low (CSS) to high (video)"
+    }
+  ]
+}

@@ -22,14 +22,15 @@ function project(phase) {
 }
 
 test('research and asset phases get valid task contracts, once', () => {
-  for (const [phase, id, agent] of [['RESEARCH', 'research', 'research-strategy'], ['ASSETS_LICENSING', 'asset-register', 'asset-rights']]) {
+  // Workflow 3: research is followed by the Moodboard Specialist's reference findings.
+  for (const [phase, expected] of [['RESEARCH', [['research', 'research-strategy'], ['moodboard', 'moodboard-specialist']]], ['ASSETS_LICENSING', [['asset-register', 'asset-rights']]]]) {
     const p = project(phase);
     const added = planPhase(p.project, p.opts);
-    assert.deepEqual(added.map((t) => [t.id, t.agent]), [[id, agent]]);
-    assert.ok(check('task', added[0]).valid);
+    assert.deepEqual(added.map((t) => [t.id, t.agent]), expected);
+    for (const t of added) assert.ok(check('task', t).valid, t.id);
     assert.match(added[0].verify, /check (research|assets)$/);
     assert.deepEqual(planPhase(p.project, p.opts), [], 'planning again adds nothing');
-    assert.equal(listTasks(p.project, p.opts).length, 1);
+    assert.equal(listTasks(p.project, p.opts).length, expected.length);
   }
 });
 

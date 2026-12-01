@@ -43,8 +43,8 @@ const mockRun = () => process.env.FORGE_MOCK === '1';
 const stageEvidence = (dir, ...stages) => (mockRun() ? [] : stages.flatMap((s) => SPEC[s](dir)));
 const EVIDENCE = {
   // Under workflow 2 research also needs the operator to confirm the Truth Doc's facts are real.
-  RESEARCH: (dir, project, opts) => [...stageEvidence(dir, 'research'), ...(mockRun() ? [] : factsBlockers(project, dir, opts))],
-  UX_DESIGN_SYSTEM: (dir) => stageEvidence(dir, 'design-system', 'section-plan', 'motion-plan', 'asset-plan'),
+  RESEARCH: (dir, project, opts) => [...stageEvidence(dir, 'research', 'moodboard'), ...(mockRun() ? [] : factsBlockers(project, dir, opts))],
+  UX_DESIGN_SYSTEM: (dir) => stageEvidence(dir, 'design-system', 'section-plan', 'storyboard', 'motion-plan', 'asset-plan'),
   CONTENT: (dir) => stageEvidence(dir, 'copy', 'media-prompts'),
   INTAKE: (dir) => {
     const brief = readJson(join(dir, 'intake', 'brief.json'));
@@ -59,7 +59,7 @@ const EVIDENCE = {
     // Under workflow 2 the operator chooses the approach before the direction is written.
     const waiting = mockRun() ? [] : approachBlockers(project, dir);
     if (waiting.length) return waiting;
-    return [...check('approachDecision', d).errors.map((e) => `approach decision: ${e}`), ...stageEvidence(dir, 'direction')];
+    return [...check('approachDecision', d).errors.map((e) => `approach decision: ${e}`), ...stageEvidence(dir, 'brand-identity', 'direction')];
   },
   CREATIVE_DIRECTIONS: (dir) => {
     const d = readJson(join(dir, 'design', 'directions.json'));

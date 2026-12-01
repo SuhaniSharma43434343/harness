@@ -97,8 +97,14 @@ export async function cmdDesign(root, args) {
     const entry = ledger.append(project, { actor: 'operator', type: 'note', data: { event: 'licence_accepted', package: pkg, message: note } }, { workspace });
     const file = join(workspace, project, 'assets', 'register.json');
     const register = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { assets: [] };
-    const row = { package: pkg, licence: note, source: `npm ${pkg}`, usage: 'Operator decision', status: 'cleared', evidence: `ledger.jsonl #${entry.seq}` };
-    register.assets = [...(register.assets ?? []).filter((a) => a.package !== pkg), row];
+    // A file already in the register (a photo, a font) keeps its row and is marked cleared; anything else
+    // (an npm package) gets a row of its own.
+    const key = (a) => a.package ?? a.file ?? a.path;
+    const existing = (register.assets ?? []).find((a) => key(a) === pkg);
+    const row = existing
+      ? { ...existing, status: 'cleared', usage: existing.usage ?? 'Operator decision', operatorNote: note, evidence: `ledger.jsonl #${entry.seq}` }
+      : { package: pkg, licence: note, source: `npm ${pkg}`, usage: 'Operator decision', status: 'cleared', evidence: `ledger.jsonl #${entry.seq}` };
+    register.assets = [...(register.assets ?? []).filter((a) => key(a) !== pkg), row];
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, JSON.stringify(register, null, 2) + '\n');
     console.log(`Recorded the licence decision for ${pkg} (ledger #${entry.seq}).`);

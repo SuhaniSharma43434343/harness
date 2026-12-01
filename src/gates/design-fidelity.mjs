@@ -20,6 +20,77 @@ const readSpec = (dir, file) => {
 };
 const slugOf = (route) => (route === '/' ? 'home' : route.slice(1).replaceAll('/', '-'));
 
+// Runs in the page (workflow 3): the machine-made tells a person spots at once, and the empty space a
+// section leaves. Decorative numbering is a label whose whole text is a two-digit index (01, 02, 01 / 05);
+// an eyebrow is a short, small, upper-case line directly above a heading. Empty space is measured on the
+// layout, not on what has faded in yet: the longest vertical run of a section with no text, image or
+// control in it. A scroll video's track is empty by design, so its section is left out.
+export function slopProbe() {
+  const shown = (el) => {
+    const r = el.getBoundingClientRect();
+    const s = getComputedStyle(el);
+    return r.width > 1 && r.height > 1 && s.display !== 'none' && s.visibility !== 'hidden';
+  };
+  const numbers = [...document.querySelectorAll('body *')].filter((el) => !el.children.length && /^\s*0\d(\s*\/\s*0?\d{1,2})?\s*$/.test(el.textContent) && shown(el) && !el.closest('ol li > p, time'));
+  const eyebrows = [];
+  for (const h of document.querySelectorAll('h1, h2, h3')) {
+    const prev = h.previousElementSibling;
+    if (!prev || !shown(prev)) continue;
+    const s = getComputedStyle(prev);
+    const text = prev.textContent.trim();
+    const upper = s.textTransform === 'uppercase' || (text && text === text.toUpperCase() && /[A-Z]/.test(text));
+    if (text && text.split(/\s+/).length <= 8 && upper && parseFloat(s.fontSize) <= 15) eyebrows.push(text.slice(0, 40));
+  }
+  const STEP = 16;
+  const gaps = [];
+  for (const sec of document.querySelectorAll('[data-section]')) {
+    if (sec.querySelector('[data-scroll-video]')) continue;
+    const r = sec.getBoundingClientRect();
+    if (r.height < 400) continue;
+    const rows = new Array(Math.ceil(r.height / STEP)).fill(false);
+    for (const el of sec.querySelectorAll('h1, h2, h3, h4, p, li, img, video, picture, canvas, svg, a, button, blockquote, input, textarea, select, [data-asset]')) {
+      if (!shown(el)) continue;
+      const e = el.getBoundingClientRect();
+      for (let y = Math.max(0, Math.floor((e.top - r.top) / STEP)); y < Math.min(rows.length, Math.ceil((e.bottom - r.top) / STEP)); y++) rows[y] = true;
+    }
+    let run = 0;
+    let max = 0;
+    for (const v of rows) {
+      run = v ? 0 : run + 1;
+      max = Math.max(max, run);
+    }
+    gaps.push({ id: sec.dataset.section, height: Math.round(r.height), gap: max * STEP, empty: rows.filter((v) => !v).length / rows.length });
+  }
+  return { numbers: numbers.length, numberSample: numbers.slice(0, 4).map((n) => n.textContent.trim()), eyebrows, gaps };
+}
+
+// Runs in the page (workflow 3): content still faded after the visitor has scrolled to it. Each section
+// is scrolled to the top of the screen, the reveals get a moment, then any heading, paragraph or picture
+// in the upper part of the screen that is still under 60% opacity counts. A reveal whose range is a
+// share of a tall element's height leaves it pale for a whole screen or more: the visitor sees blank space.
+export async function fadedProbe() {
+  const out = [];
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const opacity = (el) => {
+    let o = 1;
+    for (let n = el; n && n !== document.body; n = n.parentElement) o *= parseFloat(getComputedStyle(n).opacity);
+    return o;
+  };
+  for (const sec of document.querySelectorAll('[data-section]')) {
+    if (sec.querySelector('[data-scroll-video]')) continue;
+    scrollTo(0, sec.getBoundingClientRect().top + scrollY - innerHeight * 0.05);
+    await wait(700);
+    for (const el of sec.querySelectorAll('h1, h2, h3, p, img, figure')) {
+      const r = el.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2 || r.top < 0 || r.top > innerHeight * 0.6) continue;
+      const o = opacity(el);
+      if (o < 0.6) out.push({ id: sec.dataset.section, what: (el.textContent || el.getAttribute('alt') || el.tagName).trim().slice(0, 40), opacity: Math.round(o * 100) / 100 });
+    }
+  }
+  scrollTo(0, 0);
+  return out;
+}
+
 // Runs in the page: facts about each section, to be judged outside.
 function probePage({ ids, minVisible }) {
   const out = { sections: {}, order: [] };
@@ -181,7 +252,7 @@ async function motionWorks(page, id, kind) {
 export default {
   name: 'design-fidelity',
   version: '0.1.0',
-  thresholds: { maxCardShare: 0.25, minSectionHeight: 120, minVisualShare: 0.4, minBreathPx: 24, flatRhythmPx: 4 },
+  thresholds: { maxCardShare: 0.25, minSectionHeight: 120, minVisualShare: 0.4, minBreathPx: 24, flatRhythmPx: 4, maxEmptyShare: 0.45 },
   run(ctx, t) {
     const dir = ctx.projectDir;
     const plan = readSpec(dir, 'design/section-plan.json');
@@ -192,6 +263,7 @@ export default {
     const system = readSpec(dir, 'design/design-system.json');
     const pagesDir = join(dir, 'content', 'pages');
     const v2 = (readSpec(dir, 'design/reference/workflow.json')?.version ?? 1) >= 2;
+    const v3 = (readSpec(dir, 'design/reference/workflow.json')?.version ?? 1) >= 3;
     if (!plan || !copy || !direction) {
       return { findings: [{ id: 'no-design-spec', severity: 'critical', message: 'The site has no approved design specification (direction, section plan and copy), so it cannot be a designed site' }] };
     }
@@ -250,6 +322,18 @@ export default {
           if (probe.overflow > 1) add('horizontal-overflow', 'serious', `${route} scrolls sideways by ${probe.overflow}px`, where);
           for (const err of consoleErrors) add('script-error', 'serious', `Script error: ${err}`, where);
 
+          // Workflow 3: the tells of a machine-made page, and space with nothing in it.
+          if (v3) {
+            const slop = await page.evaluate(slopProbe);
+            if (slop.numbers > 2) add('decorative-numbering', 'serious', `${route} labels things with index numbers (${slop.numberSample.join(', ')}; ${slop.numbers} in all). Numbers belong only to real ordered steps; remove the rest`, where);
+            if (slop.eyebrows.length > 2) add('eyebrow-everywhere', 'serious', `${route} puts a small upper-case label over ${slop.eyebrows.length} headings ("${slop.eyebrows.slice(0, 3).join('", "')}"). Keep at most one per page; let the headline speak`, where);
+            const faded = await page.evaluate(fadedProbe);
+            const bySection = new Map();
+            for (const f of faded) bySection.set(f.id, [...(bySection.get(f.id) ?? []), f]);
+            for (const [id, list] of bySection) add('faded-content', 'serious', `${id}: ${list.length} element(s) still faded after scrolling to it ("${list[0].what}" at ${list[0].opacity} opacity); a reveal must finish within a third of a screen, whatever the element's height`, where);
+            for (const g of slop.gaps) if (g.gap > vp.height * t.maxEmptyShare) add('empty-space', 'serious', `${g.id} has ${g.gap}px with nothing in it (section ${g.height}px tall); close the gap or fill it with the planned content`, where);
+          }
+
           // Fonts and background follow the design system.
           if (vp.name === 'desktop') {
             const family = (s) => String(s ?? '').split(/[,(]/)[0].trim();
@@ -263,7 +347,7 @@ export default {
           // Workflow 2: the builder built the art direction, not its own idea of it.
           if (v2 && system?.atmosphere && vp.name === 'desktop') {
             const want = system.atmosphere;
-            const norm2 = (x) => String(x).replace(/\s+/g, '');
+            const norm2 = (x) => String(x).replace(/\s+/g, '').replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i, '#$1$1$2$2$3$3');
             if (norm2(probe.atmosphere.radiusMd) !== norm2(want.radius.md) || norm2(probe.atmosphere.surface1).toLowerCase() !== norm2(want.surfaces.raised).toLowerCase()) add('atmosphere-missing', 'serious', `The page does not carry the design system's atmosphere (--radius-md is "${probe.atmosphere.radiusMd}", --surface-1 is "${probe.atmosphere.surface1}"): keep site/src/styles/atmosphere.css as the harness wrote it`, where);
             const square = ['sm', 'md', 'lg'].every((k) => /^0(px)?$/.test(want.radius[k]));
             if (!square && probe.buttonRadius === 0) add('art-drift', 'serious', `The primary button is square, but the design system's radius scale is ${want.radius.sm} / ${want.radius.md} / ${want.radius.lg}`, where);

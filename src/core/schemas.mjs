@@ -50,6 +50,14 @@ export const SCHEMAS = {
   visualReview: 'design-spec.schema.json#/definitions/visualReview',
   mediaPrompts: 'design-spec.schema.json#/definitions/mediaPrompts',
   mediaReview: 'design-spec.schema.json#/definitions/mediaReview',
+  // Workflow 3: visual direction before the build.
+  referenceFindings: 'design-spec.schema.json#/definitions/referenceFindings',
+  moodboard: 'design-spec.schema.json#/definitions/moodboard',
+  brandIdentity: 'design-spec.schema.json#/definitions/brandIdentity',
+  storyboard: 'design-spec.schema.json#/definitions/storyboard',
+  visualRegistry: 'visual-registry.schema.json',
+  // Scroll video engine (APP-02 ScrollVideo): one config per scroll-controlled video.
+  scrollVideo: 'scroll-video.schema.json',
 };
 
 let ajv;

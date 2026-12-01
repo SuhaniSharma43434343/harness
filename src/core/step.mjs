@@ -17,7 +17,7 @@ import { assertProjectExists } from './workspace.mjs';
 // task's owns_files, or inside must_not_touch, is refused before the verify command runs.
 
 // Files the runtime writes, which step mode never counts as the agent's changes.
-const IGNORED = ['board', 'locks', 'ledger.jsonl', 'project.json', 'evidence/recordings', 'evidence/tasks', 'node_modules', 'site/node_modules', '.git', 'site/.astro'];
+const IGNORED = ['board', 'locks', 'ledger.jsonl', 'project.json', 'evidence', 'node_modules', 'site/node_modules', '.git', 'site/.astro', 'errors', 'site/dist', 'site/package-lock.json', 'site/src/generated-routes.json', 'site/src/pages'];
 
 const stepFile = (project, id, opts) => join(assertProjectExists(project, opts).locks, `step-${id}.json`);
 
@@ -82,11 +82,14 @@ function openStep(project, id, ctx) {
   return { task, step: JSON.parse(readFileSync(stepFile(project, id, ctx), 'utf8')) };
 }
 
+const RUNTIME_GENERATED = ['errors/', 'site/dist/', 'evidence/', 'site/package-lock.json', 'site/src/generated-routes.json', 'site/src/pages/'];
+const isRuntime = (p) => RUNTIME_GENERATED.some((prefix) => p === prefix || p.startsWith(prefix));
+
 // What the agent changed since the task was handed out, split into allowed and refused.
 export function checkChanges(project, id, opts = {}) {
   const { dir } = assertProjectExists(project, opts);
   const { task, step } = openStep(project, id, opts);
-  const changed = changedFiles(step.files, snapshot(dir));
+  const changed = changedFiles(step.files, snapshot(dir)).filter((p) => !isRuntime(p));
   const owned = matcher(task.owns_files);
   const forbidden = matcher(task.must_not_touch);
   const refused = changed.filter((p) => !owned(p) || forbidden(p));

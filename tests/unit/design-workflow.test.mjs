@@ -20,6 +20,8 @@ import { mix, tokensFromDirection } from '../../src/site/tokens.mjs';
 import { STUB_MARK, stubsLeft, withSiteLock } from '../../src/qa/visual.mjs';
 import { addTasks, newProject, task } from './helpers.mjs';
 import { agentsForPhase } from '../../src/core/agents.mjs';
+import { elevationKind, rankStyles, selectLibraries, styleProblems, writeVisualReference } from '../../src/design/visual.mjs';
+import { enforcedMemoryRules, RULES } from '../../src/design/error-checks.mjs';
 
 const BRIEF = {
   schemaVersion: '0.1.0', status: 'ready', project: 'demo', projectType: 'business', tier: 'S',
@@ -919,13 +921,15 @@ test('workflow 2 research needs the Truth Doc: onliness, what it is and is not, 
   assert.match(b, /the question "What does it cost per square foot\?" cites price-list/);
 });
 
-test('planning research starts workflow 2: the marker, the crux schema for the agent, and the Truth Doc contract', () => {
+test('planning research starts the current workflow: the marker, the crux schema for the agent, and the Truth Doc contract', () => {
   const { project, opts, dir } = fullProject();
   for (const f of ['research/positioning.json', 'research/crux.json']) rmSync(join(dir, f));
   setPhase(dir, 'RESEARCH');
   const added = planPhase(project, opts);
-  assert.deepEqual(added.map((t) => t.id), ['research']);
-  assert.equal(JSON.parse(readFileSync(join(dir, 'design/reference/workflow.json'), 'utf8')).version, 2);
+  // Workflow 3: the Moodboard Specialist studies the reference libraries once research is done.
+  assert.deepEqual(added.map((t) => t.id), ['research', 'moodboard']);
+  assert.deepEqual(added[1].depends_on, ['research']);
+  assert.equal(JSON.parse(readFileSync(join(dir, 'design/reference/workflow.json'), 'utf8')).version, 3);
   assert.ok(existsSync(join(dir, 'design/reference/crux.schema.json')));
   const t = added[0];
   assert.ok(t.inputs.includes('design/reference/crux.schema.json'));
@@ -1693,4 +1697,324 @@ test('the atmosphere refuses the stock AI-product look: a navy-black ground lit 
   // A warm dark ground with its own light is not that look.
   const darkroom = { ...neon, surfaces: { ...neon.surfaces, base: '#160f0d' }, borders: { ...neon.borders, glow: 'rgba(236, 106, 79, 0.45)' }, gradients: [{ name: 'safelight', kind: 'radial', stops: ['#ec6a4f', '#160f0d'], use: 'Hero' }] };
   assert.doesNotMatch(atmosphereProblems(darkroom, ['#160f0d', '#ec6a4f', '#d9a441', '#f2e6da']).join('\n'), /stock AI-product look/);
+});
+
+// ---- Workflow 3: the visual direction before the build -----------------------------------------
+// Reference findings and a moodboard (Moodboard Specialist), the brand identity and one of the 20
+// visual styles (Brand Designer), a storyboard of every section (Creative Director), and the remembered
+// errors that a check can now decide.
+
+const FRAME_OF = { photo: 'photo', video: 'video', 'custom-authored': 'svg', 'x-factor-tool': 'tool', none: 'type' };
+const sentence = (what) => `A ${what} set large across the left columns, with a warm photograph cropped tight on the right`;
+
+// The workflow 3 files for a project, built from its own section plan and the libraries picked for it.
+function v3Files(dir) {
+  writeVisualReference(dir, BRIEF);
+  const selection = JSON.parse(readFileSync(join(dir, 'design/reference/library-selection.json'), 'utf8'));
+  const findings = selection.libraries.flatMap((lib) => lib.covers.map((c) => ({
+    id: `f-${lib.id}-${c}`.replace(/[^a-z0-9-]/g, '-'), library: lib.id, url: lib.url, category: c, title: `${lib.name}: ${c}`,
+    observed: 'A wide editorial layout with a ruled margin and a large serif headline over a photograph of a workshop',
+    howToBuild: 'An Astro section with a twelve column CSS grid, the rule as a border on the first column, and the photograph in a picture element',
+    appliesTo: 'The home hero and the navigation',
+  })));
+  write(dir, 'design/reference/findings.json', { findings });
+  write(dir, 'design/moodboard.json', {
+    concept: 'A carpenter\'s notebook: measured lines, honest photographs of old joints, and the price written plainly',
+    palette: 'Warm paper and timber browns with one green for the call to action, taken from old Portland porches',
+    typography: 'A sturdy serif for the promises and a bookish serif for the reading, set with generous measure',
+    imagery: 'Unretouched site photographs in warm duotone, cropped tight on hands, tools and crooked frames',
+    motion: 'Things settle into place like a joint closing: short, eased, never bouncing or flashing',
+    layoutRhythm: 'Tight measured sections alternate with one generous photograph, and a rule runs down the margin',
+    references: findings.slice(0, 5).map((f) => ({ finding: f.id, use: 'The ruled margin and the oversized serif headline' })),
+    antiReferences: [{ what: 'Glossy dream-home renders', why: 'Owners of old houses distrust them' }, { what: 'A grid of equal service cards', why: 'It reads as a template' }],
+    storyArc: [{ beat: 'Arrival', idea: 'The fixed price, said first' }, { beat: 'Proof', idea: 'A crooked doorframe, fitted' }, { beat: 'Action', idea: 'Book a home visit' }],
+  });
+  write(dir, 'design/brand-identity.json', {
+    personality: ['Plain', 'Exact', 'Proud of tight joints'],
+    voice: { tone: 'Plain words from a carpenter', doSay: ['We measured it'], neverSay: ['Dream home', 'Seamless', 'Unlock'] },
+    emotionalHook: 'The relief of a price that does not move once the walls are open',
+    style: { primary: 'skeuomorphism', why: 'Old Portland houses are about real materials: timber, paper quotes and pencil lines, so the surfaces show those materials and their light' },
+    colourStrategy: 'Paper and timber grounds with one porch green kept for every call to action',
+    typePersonality: 'A sturdy serif that looks set by hand, never a startup sans',
+  });
+  const plan = JSON.parse(readFileSync(join(dir, 'design/section-plan.json'), 'utf8'));
+  write(dir, 'design/storyboard.json', { pages: plan.pages.map((p) => ({ slug: p.slug, frames: p.sections.map((s, i) => ({
+    section: s.id, scene: sentence(`${s.id} line`), focal: 'The display line, then the photograph beside it', media: FRAME_OF[s.media ?? 'none'],
+    mediaBrief: `A warm duotone drawing or photograph for ${s.id}, showing the real joinery`, motionBeat: 'The line settles into place as it enters',
+    transitionToNext: i < p.sections.length - 1 ? 'A ruled line carries the eye down' : '', references: [findings[i % findings.length].id],
+  })) })) });
+  const system = JSON.parse(readFileSync(join(dir, 'design/design-system.json'), 'utf8'));
+  write(dir, 'design/design-system.json', { ...system, style: { primary: 'skeuomorphism', application: 'Paper and timber surfaces on every panel' } });
+  write(dir, 'design/reference/workflow.json', { version: 3 });
+}
+function v3Project(change = (x) => x) {
+  const p = mediaProject((s) => {
+    const pos = s['research/positioning.json'];
+    s['research/positioning.json'] = { ...pos, ...TRUTH, competitors: pos.competitors.map((c) => ({ ...c, learn: 'How it shows prices', avoid: 'Stock dream-home photos' })) };
+    s['research/crux.json'] = { ...s['research/crux.json'], buyerQuestions: BUYER_QUESTIONS };
+    s['design/review.json'] = { ...s['design/review.json'], litmus: { ...LITMUS } };
+    return s;
+  });
+  v3Files(p.dir);
+  change(p.dir);
+  return p;
+}
+const editJson = (dir, file, fn) => {
+  const data = JSON.parse(readFileSync(join(dir, file), 'utf8'));
+  write(dir, file, fn(data) ?? data);
+};
+const V3_STAGES = ['moodboard', 'brand-identity', 'storyboard', 'design-system', 'section-plan', 'motion-plan', 'asset-plan', 'copy', 'media-prompts', 'media-review'];
+
+test('a complete workflow 3 visual direction passes every check', () => {
+  const { dir } = v3Project();
+  for (const stage of V3_STAGES) assert.deepEqual(CHECKS[stage](dir), [], stage);
+  assert.equal(readiness(dir).ready, true, readiness(dir).stages.filter((s) => !s.ok).map((s) => s.problems).flat().join('\n'));
+});
+
+test('a project planned before workflow 3 is never asked for a moodboard, a brand identity or a storyboard', () => {
+  const { dir } = mediaProject();
+  for (const stage of ['moodboard', 'brand-identity', 'storyboard']) assert.deepEqual(CHECKS[stage](dir), [], stage);
+  assert.ok(!existsSync(join(dir, 'design/reference/library-selection.json')));
+});
+
+test('the visual registries: 14 checked reference libraries and 20 visual styles, each one executable', () => {
+  const libs = JSON.parse(readFileSync(new URL('../../registry/references/libraries.json', import.meta.url), 'utf8'));
+  const styles = JSON.parse(readFileSync(new URL('../../registry/design/styles.json', import.meta.url), 'utf8'));
+  assert.deepEqual(check('visualRegistry', libs).errors, []);
+  assert.deepEqual(check('visualRegistry', styles).errors, []);
+  assert.equal(libs.libraries.length, 14);
+  assert.equal(new Set(libs.libraries.map((l) => l.id)).size, 14);
+  for (const name of ['scrolltide', 'refero', 'navbar-gallery', 'footer-design', '21st-dev', 'spline-community', 'motion-dev']) assert.ok(libs.libraries.some((l) => l.id === name), name);
+  assert.equal(new Set(styles.styles.map((s) => s.id)).size, 20);
+  for (const s of styles.styles) assert.ok(Object.keys(s.requires).length, `${s.id} has requirements a check enforces`);
+});
+
+test('reference libraries are picked by the brief, never at random', () => {
+  const cafe = { ...BRIEF, client: { name: 'Cold Cafe Brew', industry: 'cafe' }, brand: { tone: ['warm', 'cozy'], motionIntensity: 1, avoid: ['neon'] } };
+  const a = selectLibraries(cafe, ['APP-01']);
+  assert.deepEqual(a, selectLibraries(cafe, ['APP-01']), 'the same brief gets the same pick');
+  const ids = a.libraries.map((l) => l.id);
+  for (const id of ['navbar-gallery', 'footer-design', 'awwwards']) assert.ok(ids.includes(id), id);
+  for (const id of ['spline-community', 'paper-shaders', 'scrolltide']) assert.ok(!ids.includes(id), `${id} is not for a calm APP-01 cafe`);
+  for (const c of a.categories) assert.ok(a.libraries.some((l) => l.covers.includes(c)), `every needed category has a library: ${c}`);
+  const showroom = selectLibraries({ ...cafe, brand: { ...cafe.brand, motionIntensity: 2 }, media: { threeD: { decision: 'chosen' } } }, ['APP-03']);
+  assert.ok(showroom.categories.includes('3d') && showroom.libraries.some((l) => l.id === 'spline-community'), '3D brings the Spline community');
+  assert.ok(selectLibraries({ ...cafe, brand: { ...cafe.brand, motionIntensity: 2 } }, ['APP-05']).libraries.some((l) => l.id === 'paper-shaders'), 'APP-05 brings shaders');
+  assert.ok(selectLibraries({ ...cafe, brand: { ...cafe.brand, motionIntensity: 3 } }, ['APP-02']).libraries.some((l) => l.id === 'scrolltide'), 'a cinematic scroll site studies ScrollTide');
+});
+
+test('the 20 styles are ranked by brand match, and the brand identity is held to the ranking', () => {
+  const cafe = { ...BRIEF, client: { name: 'Cold Cafe Brew', industry: 'cafe' }, brand: { tone: ['warm', 'cozy'], motionIntensity: 1 } };
+  const ranking = rankStyles(cafe, ['APP-01']);
+  assert.ok(ranking.slice(0, 3).some((r) => r.id === 'paper'), ranking.slice(0, 5).map((r) => r.id).join(', '));
+  assert.ok(ranking.find((r) => r.id === 'glassmorphism').clashes.includes('cafe'));
+  const brand = (style, why) => v3Project((dir) => editJson(dir, 'design/brand-identity.json', (b) => { b.style = { primary: style, why }; })).dir;
+  assert.match(CHECKS['brand-identity'](brand('glass-everything', 'A reason long enough to explain the choice')).join('\n'), /not one of the 20 styles/);
+  assert.match(CHECKS['brand-identity'](brand('swiss-grid', 'Because it is clean')).join('\n'), /ranks \d+ of 20 for this brief/);
+  const clash = v3Project((dir) => {
+    editJson(dir, 'intake/brief.json', (b) => { b.client.industry = 'cafe'; });
+    editJson(dir, 'design/brand-identity.json', (b) => { b.style = { primary: 'glassmorphism', why: 'Glass panels over the photographs, because it looks modern and fresh to us' }; });
+  }).dir;
+  assert.match(CHECKS['brand-identity'](clash).join('\n'), /Glassmorphism clashes with this brief \(cafe\)/);
+});
+
+test('the chosen style is built: the design system names it and its atmosphere meets the style\'s requirements', () => {
+  assert.equal(elevationKind('none'), 'none');
+  assert.equal(elevationKind('0 8px 24px rgba(0, 0, 0, 0.1)'), 'soft');
+  assert.equal(elevationKind('6px 6px 0 #1f1b16'), 'hard-offset');
+  assert.equal(elevationKind('-6px -6px 12px #ffffff, 6px 6px 12px rgba(0, 0, 0, 0.12)'), 'inset-dual');
+  assert.equal(elevationKind('inset 0 1px 0 #fff, 0 4px 8px rgba(0,0,0,.2)'), 'inset-dual');
+  const brutal = styleProblems(ATMOSPHERE, 'brutalist').join('\n');
+  assert.match(brutal, /radius.md is 14px; Brutalist needs at most 0px/);
+  assert.match(brutal, /elevation.mid is a soft shadow; Brutalist needs hard-offset or none/);
+  assert.match(styleProblems(ATMOSPHERE, 'aurora-mesh').join('\n'), /needs a mesh gradient/);
+  assert.deepEqual(styleProblems(ATMOSPHERE, 'skeuomorphism'), []);
+  const named = v3Project((dir) => editJson(dir, 'design/design-system.json', (s) => { s.style = { primary: 'paper' }; })).dir;
+  assert.match(CHECKS['design-system'](named).join('\n'), /"style.primary" must be the brand identity's style, skeuomorphism/);
+  const unbuilt = v3Project((dir) => editJson(dir, 'design/brand-identity.json', (b) => { b.style.primary = 'neumorphism'; })).dir;
+  editJson(unbuilt, 'design/design-system.json', (s) => { s.style.primary = 'neumorphism'; });
+  assert.match(CHECKS['design-system'](unbuilt).join('\n'), /does not build the Neumorphism style: elevation.mid is a soft shadow; Neumorphism needs inset-dual/);
+});
+
+test('reference findings come from the picked libraries, say what was seen, and cover what the brief needs', () => {
+  const finding = (change) => v3Project((dir) => editJson(dir, 'design/reference/findings.json', (f) => { change(f.findings); })).dir;
+  assert.match(CHECKS.moodboard(finding((f) => { f[0].library = 'dribbble'; })).join('\n'), /comes from "dribbble", which is not one of the libraries picked for this brief/);
+  assert.match(CHECKS.moodboard(finding((f) => { f[0].url = 'https://elsewhere.example/page'; })).join('\n'), /is on elsewhere.example, not .*; when a library led you to a site, name the library page in "via"/);
+  assert.deepEqual(CHECKS.moodboard(finding((f) => { f[0].via = f[0].url; f[0].url = 'https://elsewhere.example/page'; })), [], 'a showcased site with the library page that led to it');
+  assert.match(CHECKS.moodboard(finding((f) => { f[1].observed = 'Nice'; })).join('\n'), /observed must say what was actually seen/);
+  const nav = finding((f) => { for (const x of f) if (x.category === 'navigation') x.category = 'layout'; });
+  assert.match(CHECKS.moodboard(nav).join('\n'), /no finding for "navigation", which this brief needs/);
+  const limited = v3Project((dir) => editJson(dir, 'design/reference/findings.json', (f) => { for (const x of f.findings) if (x.category === 'navigation') x.category = 'layout'; f.limits = [{ category: 'navigation', reason: 'Every navigation page in the picked libraries failed to load' }]; })).dir;
+  assert.doesNotMatch(CHECKS.moodboard(limited).join('\n'), /no finding for "navigation"/, 'a stated limit is accepted');
+  const board = v3Project((dir) => editJson(dir, 'design/moodboard.json', (m) => { m.references[0].finding = 'made-up'; m.antiReferences = []; })).dir;
+  const p = CHECKS.moodboard(board).join('\n');
+  assert.match(p, /reference "made-up" is not a finding/);
+  assert.match(p, /at least 2 anti-references/);
+});
+
+test('the storyboard has a frame for every planned section, in order, in the section\'s media', () => {
+  const sb = (change) => v3Project((dir) => editJson(dir, 'design/storyboard.json', (s) => { change(s.pages[0].frames); })).dir;
+  assert.match(CHECKS.storyboard(sb((f) => { f.reverse(); })).join('\n'), /one frame per planned section, in plan order/);
+  assert.match(CHECKS.storyboard(sb((f) => { f[0].media = 'photo'; })).join('\n'), /the frame shows "photo", but the section plan's media is "custom-authored"/);
+  assert.match(CHECKS.storyboard(sb((f) => { f[0].media = '3d'; })).join('\n'), /a 3d frame needs a 3D approach or a 3D object the operator chose/);
+  assert.match(CHECKS.storyboard(sb((f) => { for (const x of f) x.references = []; })).join('\n'), /only 0 of \d+ frames cite a reference finding/);
+  assert.match(CHECKS.storyboard(sb((f) => { f[1].scene = f[0].scene; })).join('\n'), /the same scene as the frame before it/);
+});
+
+test('remembered errors a check can decide are enforced before the build', async () => {
+  const motion = v3Project((dir) => editJson(dir, 'design/motion-plan.json', (m) => { m.motions[0].behaviour = 'A slow linear opacity fade over 900ms'; })).dir;
+  assert.match(CHECKS['motion-plan'](motion).join('\n'), /motion rise is a linear opacity fade/);
+  const pills = v3Project((dir) => editJson(dir, 'design/section-plan.json', (p) => { p.pages[0].sections[1].composition += ', with floating pill tags scattered over the photograph'; })).dir;
+  assert.match(CHECKS['section-plan'](pills).join('\n'), /floating pill tags or HUD doodles are decoration without content/);
+  const lathe = v3Project((dir) => editJson(dir, 'design/asset-plan.json', (a) => { a.assets[0].description = 'A low-poly lathe cup spinning slowly'; })).dir;
+  assert.match(CHECKS['asset-plan'](lathe).join('\n'), /kitchen describes a low-poly, lathe or shard shape/);
+  // A workflow 2 project is held to what it was planned with.
+  const older = mediaProject((s) => { s['design/motion-plan.json'].motions[0].behaviour = 'A slow linear opacity fade'; return s; }).dir;
+  assert.doesNotMatch(CHECKS['motion-plan'](older).join('\n'), /linear opacity fade/);
+  // Which remembered rules a check now decides.
+  const memory = mkdtempSync(join(tmpdir(), 'forge-mem-'));
+  write(memory, 'creative-director.json', { rules: [{ rule: 'Never use floating card boxes with generic pill tags or fake HUD waveform doodles', hits: 2 }, { rule: 'Write warm copy', hits: 1 }] });
+  write(memory, 'design-manager.json', { rules: [{ rule: 'No navy, neon or glowing blue', hits: 1 }] });
+  const enforced = enforcedMemoryRules(memory);
+  assert.deepEqual(enforced.map((e) => e.checks).flat().sort(), ['section-plan: no-pill-tag-cards', 'src/site/atmosphere.mjs atmosphereProblems']);
+  assert.ok(RULES.every((r) => r.enforces instanceof RegExp && typeof r.check === 'function'));
+});
+
+test('workflow 3 planning: the moodboard after research, the brand while the approach is chosen, the storyboard between the plans', () => {
+  assert.ok(agentsForPhase('RESEARCH').includes('moodboard-specialist'));
+  assert.ok(agentsForPhase('APPROACH_SELECTION').includes('brand-designer'));
+  const { project, opts, dir } = v3Project((d) => { for (const f of ['design/brand-identity.json', 'design/direction.json', 'design/approach-choice.json']) rmSync(join(d, f), { force: true }); });
+  setPhase(dir, 'APPROACH_SELECTION');
+  const before = planPhase(project, opts);
+  assert.deepEqual(before.map((t) => [t.id, t.agent]), [['brand-identity', 'brand-designer']], 'the Brand Designer works while the operator chooses the approach');
+  assert.ok(before[0].inputs.includes('design/moodboard.json') && before[0].inputs.includes('design/reference/style-ranking.json'));
+  assert.match(before[0].acceptance.join('\n'), /Choose the visual style from the 20/);
+  write(dir, 'design/approach-choice.json', { approach: 'APP-01', name: 'AI to Full Website', note: 'Calm and editorial' });
+  const after = planPhase(project, opts);
+  assert.deepEqual(after.map((t) => t.id), ['direction']);
+  assert.deepEqual(after[0].depends_on, ['brand-identity'], 'the direction waits for the brand');
+  assert.match(after[0].acceptance.join('\n'), /built on them: the concept carries the moodboard's concept and the brand's emotional hook/);
+
+  const ux = v3Project((d) => { for (const f of ['design/design-system.json', 'design/section-plan.json', 'design/storyboard.json', 'design/motion-plan.json', 'design/asset-plan.json']) rmSync(join(d, f)); });
+  setPhase(ux.dir, 'UX_DESIGN_SYSTEM');
+  const tasks = planPhase(ux.project, ux.opts);
+  assert.deepEqual(tasks.map((t) => [t.id, t.depends_on]), [['design-system', []], ['section-plan', ['design-system']], ['storyboard', ['section-plan']], ['motion-plan', ['storyboard']], ['asset-plan', ['storyboard']]]);
+  assert.equal(tasks[2].agent, 'creative-director');
+  for (const t of tasks.slice(3)) assert.ok(t.inputs.includes('design/storyboard.json'), `${t.id} reads the storyboard`);
+  assert.match(tasks[0].acceptance.join('\n'), /set "style" to its style/);
+});
+
+test('workflow 3 dispatch: each agent runs in order and receives the files the stage before it wrote', async () => {
+  const saved = {};
+  const { project, opts, dir } = v3Project((d) => {
+    for (const f of ['design/section-plan.json', 'design/storyboard.json', 'design/motion-plan.json', 'design/asset-plan.json']) {
+      saved[f] = readFileSync(join(d, f), 'utf8');
+      rmSync(join(d, f));
+    }
+  });
+  setPhase(dir, 'UX_DESIGN_SYSTEM');
+  const ran = [];
+  const owns = { 'section-plan': 'design/section-plan.json', storyboard: 'design/storyboard.json', 'motion-plan': 'design/motion-plan.json', 'asset-plan': 'design/asset-plan.json' };
+  const worker = async ({ task, projectDir }) => {
+    ran.push({ id: task.id, agent: task.agent, sees: task.inputs.filter((i) => existsSync(join(projectDir, i))) });
+    if (owns[task.id]) writeFileSync(join(projectDir, owns[task.id]), saved[owns[task.id]]);
+    return { evidence: ['x'] };
+  };
+  await runDesignWorkflow(project, { ...opts, worker, verifier: async () => ({ ok: true, code: 0, output: 'ok' }), concurrency: 1, stopBefore: 'CONTENT' });
+  const order = ran.map((r) => r.id);
+  assert.ok(order.indexOf('section-plan') < order.indexOf('storyboard') && order.indexOf('storyboard') < order.indexOf('motion-plan') && order.indexOf('storyboard') < order.indexOf('asset-plan'), order.join(' > '));
+  const story = ran.find((r) => r.id === 'storyboard');
+  assert.equal(story.agent, 'creative-director');
+  for (const f of ['design/section-plan.json', 'design/moodboard.json', 'design/brand-identity.json', 'design/reference/findings.json']) assert.ok(story.sees.includes(f), `the storyboard task sees ${f}`);
+  assert.ok(ran.find((r) => r.id === 'motion-plan').sees.includes('design/storyboard.json'), 'the motion plan sees the storyboard written before it');
+  assert.ok(!ledger.read(project, opts).some((e) => e.data?.event === 'design_returned'), 'nothing was sent back: every stage passed its check');
+});
+
+test('workflow 3 build contracts carry the storyboard, the style and the findings to the builder', () => {
+  const { project, opts, dir } = v3Project();
+  write(dir, 'site/package.json', { name: 'site' });
+  setPhase(dir, 'BUILD');
+  planPhase(project, opts);
+  const tasks = listTasks(project, opts);
+  const page = tasks.find((t) => t.id === 'build-page-home');
+  for (const f of ['design/storyboard.json', 'design/brand-identity.json', 'design/reference/findings.json', 'design/moodboard.json']) assert.ok(page.inputs.includes(f), f);
+  const lines = page.acceptance.join('\n');
+  assert.match(lines, /build each section as its frame says: the scene the visitor sees, the focal point, the media/);
+  assert.match(lines, /Never copy code, images, text or logos from a reference site/);
+  assert.match(tasks.find((t) => t.id === 'build-foundation').acceptance.join('\n'), /surfaces carry its style through the atmosphere variables/);
+});
+
+test('a scroll-scrubbed video uses the scroll video engine as an accent: planned after the opening, built from the engine', () => {
+  const video = { decision: 'chosen', id: 'service', role: 'scroll-scrub', page: '/', section: 'after the opening', source: 'Supplied by the client', licence: 'Client photos', mp4: 'video/service.mp4', webm: 'video/service.webm', poster: 'video/service.jpg', config: 'design/scroll-video/service.json' };
+  const plan = (place) => v3Project((dir) => {
+    editJson(dir, 'intake/brief.json', (b) => { b.media = { video }; });
+    editJson(dir, 'design/asset-plan.json', (a) => { a.assets.push({ id: 'video-service', kind: 'video', description: 'Five real event photos joined into one slow take', source: 'client', file: 'video/service.mp4', licence: 'Client photos', alt: 'Food being plated and served' }); });
+    editJson(dir, 'design/section-plan.json', (p) => { p.pages[0].sections[place].assets.push('video-service'); });
+    write(dir, 'assets/public/video/service.mp4', 'mp4 bytes');
+    write(dir, 'assets/public/video/service.jpg', 'jpeg bytes');
+    editJson(dir, 'design/media-review.json', (m) => { m.items.push({ asset: 'video-service', inspected: 'assets/public/video/service.jpg', verdict: 'pass', issues: [] }); });
+  });
+  assert.match(CHECKS['section-plan'](plan(0).dir).join('\n'), /the scroll video "video-service" pins the page while it plays, so it never opens the home page/);
+  const { project, opts, dir } = plan(2);
+  assert.doesNotMatch(CHECKS['section-plan'](dir).join('\n'), /scroll video/);
+  const t = specTask(project, 'section-plan', JSON.parse(readFileSync(join(dir, 'intake/brief.json'), 'utf8')));
+  assert.match(t.acceptance.join('\n'), /scrubbed by scroll: the scroll video engine \(APP-02 ScrollVideo, config "service"\)/);
+  write(dir, 'site/package.json', { name: 'site' });
+  setPhase(dir, 'BUILD');
+  planPhase(project, opts);
+  for (const f of ['src/sections/APP-02/ScrollVideo.astro', 'src/lib/app02/scroll-video.js', 'src/lib/app02/scroll-video-core.js', 'src/lib/app02/scroll-video.css']) assert.ok(existsSync(join(dir, 'site', f)), `the engine file ${f} is in the site`);
+  const page = listTasks(project, opts).find((x) => x.id === 'build-page-home');
+  assert.match(page.acceptance.join('\n'), /<ScrollVideo config="service" \/>/);
+  assert.doesNotMatch(page.acceptance.join('\n'), /poster-first block for "video-service"/);
+});
+
+test('workflow 3: the brand runs while the operator chooses the approach, and the direction is not asked for before the choice', async () => {
+  let brand;
+  const { project, opts, dir } = v3Project((d) => {
+    brand = readFileSync(join(d, 'design/brand-identity.json'), 'utf8');
+    for (const f of ['design/brand-identity.json', 'design/direction.json', 'design/approach-choice.json']) rmSync(join(d, f), { force: true });
+  });
+  setPhase(dir, 'APPROACH_SELECTION');
+  const ran = [];
+  const worker = async ({ task, projectDir }) => {
+    ran.push(task.id);
+    if (task.id === 'brand-identity') writeFileSync(join(projectDir, 'design/brand-identity.json'), brand);
+    return { evidence: ['x'] };
+  };
+  const r = await runDesignWorkflow(project, { ...opts, worker, verifier: async () => ({ ok: true, code: 0, output: 'ok' }), captureReferences: false, stopBefore: 'CREATIVE_DIRECTIONS' });
+  assert.deepEqual(ran, ['brand-identity']);
+  assert.equal(r.reason, 'needs');
+  assert.match(r.blockers.join(' '), /approach/i);
+  assert.ok(!ledger.read(project, opts).some((e) => e.data?.event === 'design_returned'), 'the direction was not sent back before the operator chose an approach');
+});
+
+test('the section plan is checked before the asset plan exists: media kinds wait for the asset plan', () => {
+  const { dir } = v3Project((d) => rmSync(join(d, 'design/asset-plan.json')));
+  assert.doesNotMatch(CHECKS['section-plan'](dir).join('\n'), /so it needs an asset of kind/, 'the asset plan is written after the section plan');
+  const wrong = v3Project((d) => editJson(d, 'design/asset-plan.json', (a) => { for (const x of a.assets) x.kind = 'svg'; })).dir;
+  assert.match(CHECKS['section-plan'](wrong).join('\n'), /its media is photo, so it needs an asset of kind photo/, 'once it exists, the kinds are held');
+});
+
+test('work planned after a stage was retried waits on the retry, not on the superseded original', () => {
+  const { project, opts, dir } = v3Project((d) => { for (const f of ['content/copy.json', 'design/media-prompts.json']) rmSync(join(d, f), { force: true }); });
+  const original = task('section-plan', { agent: 'creative-director', owns_files: ['design/section-plan.json'] });
+  const retry = task('section-plan-fix-3', { agent: 'creative-director', owns_files: ['design/section-plan.json'] });
+  addTasks(project, opts, original, retry);
+  saveTask(project, { ...original, status: 'blocked', blocked_reason: 'Superseded: the operator authorized a retry of section-plan' }, opts);
+  saveTask(project, { ...retry, status: 'done', evidence: ['design/section-plan.json'] }, opts);
+  setPhase(dir, 'CONTENT');
+  const copy = planPhase(project, opts).find((t) => t.id === 'copy');
+  assert.deepEqual(copy.depends_on, ['section-plan-fix-3', 'asset-plan']);
+});
+
+test('media prompts are asked for only what must be made or licensed, never for the client\'s own photos', () => {
+  const own = mediaProject((s) => {
+    const photo = s['design/asset-plan.json'].assets.find((x) => x.id === 'workshop');
+    photo.source = 'client';
+    s['design/media-prompts.json'].prompts = [];
+    return s;
+  }).dir;
+  assert.doesNotMatch(CHECKS['media-prompts'](own).join('\n'), /needs a prompt for workshop/);
+  const stock = mediaProject((s) => { s['design/media-prompts.json'].prompts = []; return s; }).dir;
+  assert.match(CHECKS['media-prompts'](stock).join('\n'), /needs a prompt for workshop/);
 });

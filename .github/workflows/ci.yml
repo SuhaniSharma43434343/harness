@@ -1,0 +1,42 @@
+# Regression protection: every push and pull request runs the whole test suite, including the
+# browser gates (Chromium through Playwright from tools/). Nothing here deploys or uses secrets.
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Harness dependencies
+        run: npm ci
+      - name: Browser test tools (Playwright, axe-core, Lighthouse)
+        run: npm ci --prefix tools || npm install --prefix tools
+      - name: Chromium
+        working-directory: tools
+        run: npx playwright install --with-deps chromium
+        if: runner.os == 'Linux'
+      - name: Chromium
+        working-directory: tools
+        run: npx playwright install chromium
+        if: runner.os == 'Windows'
+      - name: Agent files match agents/
+        run: node src/cli/index.mjs agents check
+      - name: Tests
+        run: npm test

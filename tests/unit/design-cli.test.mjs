@@ -96,3 +96,28 @@ test('the review and the page builder refuse placeholder tiles, empty magnifiers
   assert.match(readFileSync(new URL('../../src/core/planner.mjs', import.meta.url), 'utf8'), /Never ship placeholder tiles: every tile, frame or chip shows real content/);
   assert.match(SLOP_REVIEW.join('\n'), /number-only or grey placeholder tiles, a loupe or lens that magnifies nothing, a label clipped by a round mask/);
 });
+
+test('accept-licence clears a photo already in the register instead of adding a package row beside it', async () => {
+  const p = newProject();
+  const root = mkdtempSync(join(tmpdir(), 'forge-root-'));
+  writeFileSync(join(root, 'forge.config.json'), JSON.stringify({ workspaceDir: p.workspace }));
+  const file = join(p.workspace, p.project, 'assets', 'register.json');
+  const { mkdirSync } = await import('node:fs');
+  mkdirSync(join(p.workspace, p.project, 'assets'), { recursive: true });
+  writeFileSync(file, JSON.stringify({ assets: [{ file: 'images/a.jpg', licence: 'client', status: 'uncertain' }] }));
+  const log = console.log;
+  console.log = () => {};
+  try {
+    assert.equal(await cmdDesign(root, ['accept-licence', p.project, 'images/a.jpg', '--note', 'Client photo, brands allowed for review']), 0);
+    assert.equal(await cmdDesign(root, ['accept-licence', p.project, 'left-pad', '--note', 'MIT, checked']), 0);
+  } finally {
+    console.log = log;
+  }
+  const rows = JSON.parse(readFileSync(file, 'utf8')).assets;
+  assert.equal(rows.length, 2);
+  const photo = rows.find((r) => r.file === 'images/a.jpg');
+  assert.equal(photo.status, 'cleared');
+  assert.equal(photo.licence, 'client', 'the photo keeps its own licence');
+  assert.match(photo.evidence, /^ledger\.jsonl #\d+$/);
+  assert.equal(rows.find((r) => r.package === 'left-pad').status, 'cleared');
+});

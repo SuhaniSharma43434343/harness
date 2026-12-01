@@ -6,6 +6,7 @@ import { advanceProject, exitBlockers } from '../core/advance.mjs';
 import { PermissionDenied, Unavailable } from '../core/errors.mjs';
 import { runLockHolder } from '../core/locks.mjs';
 import * as ledger from '../core/ledger.mjs';
+import { ROOT } from '../core/workspace.mjs';
 import { pageTaskId, planPhase, specTask } from '../core/planner.mjs';
 import { loadProject, returnToPhase } from '../core/project.mjs';
 import { runProject } from '../core/runner.mjs';
@@ -16,6 +17,7 @@ import { proposeDirections } from './propose.mjs';
 import { renderDirections } from './render.mjs';
 import { runGates } from '../gates/index.mjs';
 import { CHECKS, FILES, isSuperseded, mediaRejections, readiness, stageById, STAGES, workflowVersion } from './spec.mjs';
+import { VISUAL_FILES } from './visual.mjs';
 import { writeTruthDoc } from './truth.mjs';
 import { recordError, withErrorRules } from '../core/error-memory.mjs';
 
@@ -151,7 +153,10 @@ function returnToBuild(project, opts) {
 // After the phase's tasks ran: are this phase's stages sound? The first failing stage is sent back.
 function checkPhaseStages(project, phase, opts) {
   const { dir } = assertProjectExists(project, opts);
-  const failing = STAGES.filter((s) => s.phase === phase && s.task)
+  // Only stages whose work was planned: a stage still waiting on the operator (the direction, before the
+  // approach is chosen) has no task yet, and checking it would send back work nobody was asked for.
+  const planned = listTasks(project, opts).map((t) => t.id);
+  const failing = STAGES.filter((s) => s.phase === phase && s.task && planned.some((id) => id === s.task || id.startsWith(`${s.task}-fix-`)))
     .map((s) => ({ stage: s, problems: CHECKS[s.id](dir) }))
     .find((x) => x.problems.length);
   return failing ?? null;
@@ -193,6 +198,24 @@ async function commandStep(project, phase, opts) {
     const { approaches, matrix } = loadApproaches();
     writeJsonAtomic(join(dir, FILES.decision), selectApproaches(brief, approaches, matrix));
   }
+  // Workflow 3: screenshots of the reference findings, once research and the moodboard are done.
+  if (phase === 'APPROACH_SELECTION' && workflowVersion(dir) >= 3 && process.env.FORGE_MOCK !== '1' && (opts.captureReferences ?? opts.renderDirections !== false) && existsSync(join(dir, FILES.findings)) && !existsSync(join(dir, VISUAL_FILES.captures))) {
+    const { captureReferences } = await import('./capture.mjs');
+    const r = await captureReferences(dir);
+    ledger.append(project, { actor: 'design-manager', type: 'note', data: { event: 'references_captured', ok: r.captures.filter((c) => c.ok).length, failed: r.captures.filter((c) => !c.ok).length, ...(r.error ? { error: r.error } : {}) } }, opts);
+  }
+  // Workflow 3: the storyboard's films are generated (free provider unless the operator set another) and
+  // placed in the scroll video engine before the asset files are checked.
+  if (phase === 'ASSETS_LICENSING' && workflowVersion(dir) >= 3 && process.env.FORGE_MOCK !== '1' && opts.makeFilms !== false) {
+    const { filmFrames, makeFilms } = await import('../video/films.mjs');
+    const missing = filmFrames(dir).filter((f) => !existsSync(join(dir, 'assets', 'public', 'video', `${f.section}.mp4`)));
+    if (missing.length) {
+      const { loadConfig } = await import('../core/config.mjs');
+      const env = loadConfig(ROOT).env;
+      const results = await makeFilms(dir, { provider: process.env.FORGE_VIDEO_PROVIDER ?? env.FORGE_VIDEO_PROVIDER ?? 'ltx-space', token: process.env.HF_TOKEN ?? env.HF_TOKEN, project, workspace: opts.workspace });
+      ledger.append(project, { actor: 'design-manager', type: 'note', data: { event: 'films_made', results } }, opts);
+    }
+  }
   if (phase === 'CREATIVE_DIRECTIONS' && !existsSync(join(dir, FILES.directions))) {
     const brief = readJson(join(dir, FILES.brief));
     const record = await proposeDirections(brief, readJson(join(dir, FILES.decision)), { count: 3 });
@@ -218,7 +241,9 @@ export function retryBuildTask(project, base, { note, ...opts }) {
   if (!['done', 'blocked'].includes(latest.status)) throw new PermissionDenied(`${latest.id} is ${latest.status}; retry it once it has finished`);
   const { dir } = assertProjectExists(project, opts);
   ledger.append(project, { actor: 'operator', type: 'note', data: { event: 'build_retry_authorized', task: base, message: note } }, opts);
-  if (latest.status === 'blocked') saveTask(project, { ...latest, blocked_reason: `Superseded: the operator authorized a retry of ${base}` }, opts);
+  for (const t of own) {
+    if (t.status === 'blocked') saveTask(project, { ...t, blocked_reason: `Superseded: the operator authorized a retry of ${base}` }, opts);
+  }
   const mine = buildTargets(tasks.map((t) => t.id), integrationFindings(dir)).find((t) => t.id === latest.id)?.findings ?? [];
   const id = retryBuild(project, latest, opts, [`- operator: ${note}`, ...mine], { force: true });
   if (loadProject(project, opts).phase === 'INTEGRATION_TESTS') returnToPhase(project, 'BUILD', { reason: `The operator authorized a retry of ${base}`, ...opts });
